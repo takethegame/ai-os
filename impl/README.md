@@ -55,6 +55,12 @@ python3 -m unittest discover -s impl/tests -t impl
 | §7 路由 | `routing.ModelRouter`(阶梯、固定/禁止/禁云策略、降级不静默出境) |
 | ADR-0004 中立 | 同档按质量排序、id 升序平局;用户自装模型同权;决策带 `reason` |
 
+## 诚实边界:进程内 seam(整体↔局部对齐注记)
+
+参考实现是**进程内库**:触发执行经 `execute` 回调、记忆/产物访问是直接调用——**尚未演示经 OSAP 信封的能力路径**(策略点/AI8 在文档里是 MUST,接线属部署面)。M3 组合验证也还未包含 Bus 线路。这是刻意的切片顺序(先行为后接线);把 composition 测试升级为"经 Bus 全链"是下一个组合切片。
+
+已知实现缺口(设计有、实现暂无):预算聚合的**周/全局**档(现有:任务 + 日);`max_in_flight` 按 token 计数(等价于按发送方,见 admission.py 粒度注记)。
+
 ## M3 组合验证(impl/tests/test_composition.py)
 
 五层闭环:同意(Shell 渲染→人允许→PCS 回执)→ 调度步进(记账进 OSAP 审计链)→ 产物(obj:// 句柄)→ 分页沉淀(suspend → episode 记忆,首次同意)→ resume 完成 → recall 找回沉淀上下文;预算与链重放一致;**用户擦除(forget + erase)后数据消亡、授权链仍完整可验证**——审计是记录不是内容。三层纪律在组合下依然成立(同意门/无暗门选项/主体分区)。

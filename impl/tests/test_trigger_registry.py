@@ -159,6 +159,21 @@ class ConvergenceTests(unittest.TestCase):
         self.assertEqual(r.view(SUBJECT)[0]["status"], "exhausted")
 
 
+class TtlTests(unittest.TestCase):
+    def test_ttl_expiry_is_terminal_at_fire_time(self):
+        mutable = [datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)]
+        r = registry(clock=lambda: mutable[0])
+        r.create(definition(limits={"max_uses": 99, "ttl": "PT10M"}),
+                 token_id="cap_1", consent_receipt_id="cr_1")
+        calls = []
+        self.assertEqual(r.handle_event(EVENT, execute=lambda *a: calls.append(1))["fired"][0]["status"], "fired")
+        mutable[0] = mutable[0] + __import__("datetime").timedelta(minutes=11)
+        result = r.handle_event(dict(EVENT, event_id="ev_late"), execute=lambda *a: calls.append(1))
+        self.assertEqual(result["fired"][0]["reason"], "ttl_expired")
+        self.assertEqual(r.view(SUBJECT)[0]["status"], "exhausted")
+        self.assertEqual(len(calls), 1)  # the late event never executed
+
+
 class PartitionTests(unittest.TestCase):
     def setUp(self):
         self.r = registry()

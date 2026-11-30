@@ -27,14 +27,25 @@ ensure_osap()
 from osap import OsapError
 from osap.audit import AuditLedger
 
+from osap.consent_flow import parse_duration
+
 from .conditions import evaluate as _evaluate_condition
 from .conditions import validate_condition
 from .templates import fill as _fill_template
+
+
+def _utc_now():
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc)
 
 STATUSES = ("active", "paused", "revoked", "exhausted")
 
 MAX_RETRIES = 3
 BREAKER_LIMIT = 5
+
+
+def _stamp(moment) -> str:
+    return moment.isoformat().replace("+00:00", "Z")
 
 
 def _topic_matches(topic: str, pattern: str) -> bool:
@@ -65,7 +76,7 @@ class TriggerRegistry:
         self._consent_verifier = consent_verifier
         self._on_revoke = on_revoke
         self._ledger_factory = ledger_factory or (lambda trigger_id: AuditLedger(trace_id=trigger_id))
-        self._clock = clock
+        self._clock = clock or _utc_now
         self._max_retries = max_retries
         self._breaker_limit = breaker_limit
         self._triggers: dict[str, dict] = {}
@@ -119,6 +130,7 @@ class TriggerRegistry:
             )
 
         trigger_id = f"trigger://{subject}/t_{secrets.token_hex(8)}"
+        ttl = limits.get("ttl")
         record = {
             "trigger_id": trigger_id,
             "subject": subject,
@@ -128,11 +140,15 @@ class TriggerRegistry:
             "limits": {
                 "max_uses": limits.get("max_uses"),
                 "max_in_flight": limits.get("max_in_flight"),
+                "ttl": ttl,
             },
             "token_id": token_id,
             "status": "active",
             "failures": 0,
             "uses_left": limits.get("max_uses"),
+            "expires_at": (
+                _stamp(self._clock() + parse_duration(ttl)) if ttl else None
+            ),
         }
         self._triggers[trigger_id] = record
         return dict(record)
@@ -208,6 +224,14 @@ class TriggerRegistry:
     def _fire(self, record: dict, event: dict, event_id: str, execute) -> dict:
         trigger_id = record["trigger_id"]
 
+        if record["expires_at"] is not None:
+            now = self._clock()
+            expiry = record["expires_at"].replace("Z", "+00:00")
+            from datetime import datetime
+            if now >= datetime.fromisoformat(expiry):
+                record["status"] = "exhausted"
+                self._exhausted(record, event_id, "ttl_expired")
+                return {"trigger_id": trigger_id, "status": "exhausted", "reason": "ttl_expired"}
         if record["uses_left"] is not None and record["uses_left"] <= 0:
             record["status"] = "exhausted"
             self._exhausted(record, event_id, "uses_exhausted")

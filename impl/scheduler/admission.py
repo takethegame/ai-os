@@ -25,6 +25,13 @@ class InFlight:
     The counts are runtime state and reset on restart — in-flight means
     in this process, right now (unlike `max_uses`, this is not a
     bookkeeping gap but the semantics of "concurrent").
+
+    Granularity note: revision A words max_in_flight as "per sender per
+    task"; the counting key is (token_id, task_id) because a capability
+    token is bound to its holder — one sender holding several tokens is
+    several authorizations, and the quota granularity is the issuance
+    granularity. A deployment that wants sender-level caps mints one
+    token per sender.
     """
 
     def __init__(self) -> None:
