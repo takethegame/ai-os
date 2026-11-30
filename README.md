@@ -38,6 +38,18 @@
 5. **中文为主**、中英平行翻译冲突时中文 prevail(随 OSAP 惯例);
 6. Apache-2.0、DCO 1.1 签署。
 
+## 快速上手
+
+前置:OSAP 0.2 参考实现检出为兄弟目录 `../open-system-agent-protocol`(CI 已自动处理;或 `OSAP_IMPL` 指向其 `impl/`)。
+
+```bash
+git clone https://github.com/takethegame/ai-os.git
+git clone https://github.com/takethegame/open-system-agent-protocol.git   # 宿主
+cd ai-os && python3 -m unittest discover -s impl/tests -t impl -v
+```
+
+**读的顺序**:① 本 README;② `docs/architecture.md`(分层 + 四个判断 + 试金石);③ `docs/adr/`(五个已定决策);④ 按兴趣读各层提案(`inference-scheduling` 最完整);⑤ `impl/`(参考实现,每模块头部对应文档条款)。
+
 ## 与 OSAP 的关系(简)
 
 | 层 | 归属 |
