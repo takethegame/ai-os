@@ -21,8 +21,9 @@
 |---|---|---|
 | [`docs/architecture.md`](docs/architecture.md) | AI OS 能力栈总设计:传统 OS → AI OS 映射、三个深层判断、与 OSAP 的关系 | 基线 |
 | [`docs/inference-scheduling.md`](docs/inference-scheduling.md) | 推理调度:模型路由、token 预算、优先级与抢占 | 骨架,待立项 |
-| [`docs/memory-subsystem.md`](docs/memory-subsystem.md) | 记忆子系统:记忆对象、所有权/同意/可遗忘、主体分区 | 骨架,待立项 |
+| [`docs/memory-subsystem.md`](docs/memory-subsystem.md) | OS 层记忆:只存调度记忆 + 能力画像(ADR-0001),用户内容记忆不在 OS 层 | 骨架,待立项 |
 | [`docs/triggers.md`](docs/triggers.md) | 触发器/自动化:事件 → 预授权动作 | 骨架,待立项 |
+| [`docs/adr/`](docs/adr/) | 架构决策记录(记忆范围、自带基线模型) | 持续 |
 | [`roadmap.md`](roadmap.md) | 建设顺序与里程碑 | 基线 |
 
 ## 设计规范(与 OSAP 同规)

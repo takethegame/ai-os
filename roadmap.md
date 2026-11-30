@@ -11,8 +11,8 @@
 
 | # | 层 | 交付物 | 依赖 | 状态 |
 |---|---|---|---|---|
-| 1 | L1 推理调度 | `inference-scheduling.md` 细化 + `impl/scheduler/` | OSAP 任务树预算/进度(已有) | 骨架 → 待立项 |
-| 2 | L2 记忆子系统 | `memory-subsystem.md` 细化(含 DPIA)+ `impl/memory/` + OSAP 侧 `mem://` 修订 | #1(上下文分页联动) | 骨架 → 待立项 |
+| 1 | L1 推理调度 | `inference-scheduling.md` 细化 + `impl/scheduler/`——**自带基线模型已裁定(ADR-0002)**:OS 内置小型本地模型为资源 0 | OSAP 任务树预算/进度(已有) | 骨架 → 待立项 |
+| 2 | L2 记忆子系统 | `memory-subsystem.md` 细化(含 DPIA)+ `impl/memory/` + OSAP 侧 `mem://` 修订——**范围已裁定(ADR-0001)**:只存调度记忆 + 能力画像 | #1(上下文分页联动) | 骨架 → 待立项 |
 | 3 | L3 产物存储 | `artifact-store.md`(版本、配额、缓存、GC)+ `impl/artifacts/` | OSAP `obj://`/refs(已有) | 未立项 |
 | 4 | L7 Shell | `shell-consent-ui.md`(同意呈现、任务面板、通知中心;协议零新增,纯呈现) | #1/#2(有物可呈现) | 未立项 |
 | 5 | L8 分发 | `distribution.md`(技能市场、更新、撤销;manifest 签名复用) | OSAP manifest/provenance(已有) | 未立项 |
