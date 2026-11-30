@@ -14,11 +14,14 @@ impl/
     admission.py   修订 A 的本地模拟:max_in_flight / max_parallel(接收方执行前强制)
     waits.py       跨任务等待边 DAG 检测(成环 POLICY_DENIED)
     scheduler.py   组装:注册(优先级沿树继承)→ 提交 → 加权公平派发(3:2:1)→ suspend/resume
+  artifacts/     产物存储引擎(architecture.md L3 的引擎层;授权/引用归 OSAP)
+    _host.py       OSAP 宿主导入引导(同上)
+    store.py       `ArtifactStore`:`obj://sha256:<digest>` 内容寻址(与 OSAP ContextFabric 句柄直接互通)、去重(blob 跨主体共享、记录按主体分区)、版本链、subject 配额(执行前 `RATE_LIMIT`)、LRU 缓存、forget(tombstone)/erase(可携带硬担保,共享 blob 撑到最后一个引用者)、export;后端 seam 可注入(存储多元)
   memory/        L2 记忆基底 + L3 能力画像(ADR-0003 四层模型的 L2/L3,见下)
     _host.py       OSAP 宿主导入引导(与 scheduler/_host.py 同规;impl/ 不是包)
     store.py       `MemoryStore`:remember(同意门 fail closed)/recall(主体分区、过滤先于排序、查询向量用完即弃)/forget(tombstone + 派生向量删除)/export(可携带担保)
     profiles.py    `CapabilityMemory`:L3 能力画像(实测成功率/延迟 EWMA、离群抑制、按主体分区、用户可清除)
-  tests/           62 条单元测试(unittest)
+  tests/           77 条单元测试(unittest)
 ```
 
 ## 运行
@@ -41,6 +44,10 @@ python3 -m unittest discover -s impl/tests -t impl
 | §6 记账/聚合 | `budget.Budget`(事件进 OSAP 审计链;聚合可 `rebuild`) |
 | §7 路由 | `routing.ModelRouter`(阶梯、固定/禁止/禁云策略、降级不静默出境) |
 | ADR-0004 中立 | 同档按质量排序、id 升序平局;用户自装模型同权;决策带 `reason` |
+
+## 产物层的 ADR-0004 裁定
+
+产物引擎回答试金石:OS 拥有的是**协议**(`obj://` 命名 + `refs` 授权,在 OSAP)——本引擎是**参考实现**(后端 seam 可注入,零特权),内容归用户(主体分区 + 配额 + export/erase)。引用计数/tombstone/硬删除拒绝语义在 OSAP ContextFabric,引擎的 forget/erase 与其一致。
 
 ## L2/L3 的范围裁定(ADR-0003)
 
