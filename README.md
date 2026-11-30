@@ -1,0 +1,50 @@
+# AI OS — 能力栈设计与协议接口
+
+> **一句话**:为 AI 操作系统设计完整能力栈与各层协议接口;跨 App Agent 的信任、授权与协作层由姊妹项目 [OSAP](https://github.com/takethegame/open-system-agent-protocol)(Open System Agent Protocol)承担,本仓库设计其上的其余各层。
+> **状态**:设计阶段——设计文档先行,参考实现未开始。
+> **语言**:中文为主;后续随文档成熟补充 `*.en.md` 平行翻译(与 OSAP 同规)。
+> 许可:Apache-2.0;提交须 DCO 1.1 签署(`git commit -s`)。
+
+---
+
+## 为什么是"设计"而不是"产品"
+
+一个 AI OS = **内核(信任 + 调度)+ 硬件抽象(能力适配)+ Shell(同意界面)+ 生态(分发)**。本仓库不做发行版、不与 OS 厂商竞争完整产品;它做的是:
+
+1. **把各层的能力与接口设计清楚**——威胁模型 → wire 接口(能零变更就零变更)→ 参考实现 → 一致性用例;
+2. **复用 OSAP 作为信任/IPC 层**,上层(调度、记忆、触发)作为 OSAP 之上的系统服务,其安全接口用 OSAP 原语(能力、同意、审计)定义;
+3. 为任何想要实现 AI OS 的团队(厂商、新创、开源)提供可采纳的设计基线。
+
+## 文档表
+
+| 文档 | 内容 | 状态 |
+|---|---|---|
+| [`docs/architecture.md`](docs/architecture.md) | AI OS 能力栈总设计:传统 OS → AI OS 映射、三个深层判断、与 OSAP 的关系 | 基线 |
+| [`docs/inference-scheduling.md`](docs/inference-scheduling.md) | 推理调度:模型路由、token 预算、优先级与抢占 | 骨架,待立项 |
+| [`docs/memory-subsystem.md`](docs/memory-subsystem.md) | 记忆子系统:记忆对象、所有权/同意/可遗忘、主体分区 | 骨架,待立项 |
+| [`docs/triggers.md`](docs/triggers.md) | 触发器/自动化:事件 → 预授权动作 | 骨架,待立项 |
+| [`roadmap.md`](roadmap.md) | 建设顺序与里程碑 | 基线 |
+
+## 设计规范(与 OSAP 同规)
+
+1. **设计文档先行**:先写 `docs/*.md`(威胁模型、wire 形状、诚实边界),评审后再实现;
+2. **零变更偏好**:能复用 OSAP 既有 wire format(`osap.*`/v1 信封、能力 token、同意回执、审计事件)的层,绝不新增 wire;
+3. **威胁模型必备**:每份设计文档必须包含增量的威胁模型与如实声明的残余风险;
+4. **隐私**:涉及个人数据的新子系统(记忆、调度记账)必须附 DPIA 式隐私评估;
+5. **中文为主**、中英平行翻译冲突时中文 prevail(随 OSAP 惯例);
+6. Apache-2.0、DCO 1.1 签署。
+
+## 与 OSAP 的关系(简)
+
+| 层 | 归属 |
+|---|---|
+| IPC + 信任 + 授权 + 审计 | **OSAP**(已实现:Bus、能力 token、同意回执、Audit Ledger) |
+| 能力注册表联邦 | **OSAP**(RFS、`describe`、语义发现) |
+| 推理调度、记忆、产物存储、Shell、分发、触发器 | **本仓库**(作为 OSAP 之上的系统服务设计) |
+| 多用户主体、跨设备联邦、多实例 | OSAP 设计提案(见其 `docs/`),本仓库引用不重复 |
+
+详见 [`docs/architecture.md`](docs/architecture.md) §4。
+
+## 参与方式
+
+设计评审请开 issue 并引用具体章节;参考实现待首个立项(见 roadmap)。
