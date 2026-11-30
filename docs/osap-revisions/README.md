@@ -6,8 +6,8 @@
 
 | 编号 | 修订 | 类型 | wire 影响 |
 |---|---|---|---|
-| [A](A-capability-concurrency-quota.md) | 能力约束词表新增 `max_in_flight`/`max_parallel` | 信封字段(token 约束) | token schema 增两个可选整数;未知约束字段建议 fail closed |
-| [B](B-inference-metering-event.md) | 审计事件类型新增 `inference.metered` | 审计事件类型 | KNOWN_TYPES(审计)增一类型;不带 `phase` |
-| [C](C-stream-credit-backpressure.md) | 流 credit 背压(`stream.credit`) | 新消息类型 | KNOWN_TYPES 增一类型;反向(消费方→生产方) |
+| [A](A-capability-concurrency-quota.md) | 能力约束词表新增 `max_in_flight`/`max_parallel` | 信封字段(token 约束) | **⏸ 暂缓**(随 L1 参考实现的准入落地一并评审) |
+| [B](B-inference-metering-event.md) | 审计事件类型新增 `inference.metered` | 审计事件类型 | **✅ 已上游化**(2026-11-30,OSAP commit `eaace5c`):schema 类型 + MUST 字段、§10.5 规范化(中英)、示例链 ×2、C7-09/C7-10(76 例 72 pass)、报告重发 `osap-reference-2026-11-30.json`;字段 `consent_ref` 上游化时复用既有 `consent_receipt_id` |
+| [C](C-stream-credit-backpressure.md) | 流 credit 背压(`stream.credit`) | 新消息类型 | **⏸ 延后**(维护者裁定:压测相关,现阶段不压测)——提案保留,进入压测/大规模流场景时再评审 |
 
 三项均可在**不破坏 0.1 语义**的前提下混合期共存(详见各自的兼容性节)。全部通过 OSAP 既有原语执行,不引入新的信任根或执行通道。

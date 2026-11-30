@@ -1,6 +1,6 @@
 # OSAP 修订提案 B:推理记账审计事件(`inference.metered`)
 
-> 状态:设计提案,待 OSAP 维护者评审;上游化路径见本目录 [README](README.md)。
+> 状态:**已上游化**(2026-11-30,OSAP commit `eaace5c`——C7-09/C7-10、schema、§10.5 中英规范化)。上游化时的字段裁定:`consent_ref` 改用既有字段 `consent_receipt_id`(同一语义,不增词表)。
 > 来源:ai-os `docs/inference-scheduling.md` §5/§6(wire 零变更核对、预算与记账)。
 > 更新时间:2026-11-30
 
