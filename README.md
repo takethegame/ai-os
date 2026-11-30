@@ -26,7 +26,8 @@
 | [`docs/triggers.md`](docs/triggers.md) | 触发器/自动化:事件 → 预授权动作 | 骨架,待立项 |
 | [`docs/osap-revisions/`](docs/osap-revisions/) | OSAP 修订提案 A/B/C:并发额度词表、`inference.metered` 记账事件(**✅ 已上游化**)、流 credit 背压(⏸ 压测阶段) | B 已上游化;A 暂缓;C 延后 |
 | [`docs/adr/`](docs/adr/) | 架构决策记录(记忆范围、基线模型、记忆分层、协议方 vs 内容方试金石) | 持续 |
-| [`roadmap.md`](roadmap.md) | 建设顺序与里程碑 | 基线 |
+| [`docs/shell-spec.md`](docs/shell-spec.md) | Shell 呈现规范(M4):四条呈现承诺的可验证契约(V1–V5 机检),第三方 Shell 同等有效 | 设计提案 |
+| [`docs/distribution.md`](docs/distribution.md) | 分发设计(M4):渠道多元、签名 fail closed、迁移自由;防锁定 | 设计提案 |
 
 ## 设计规范(与 OSAP 同规)
 
