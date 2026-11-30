@@ -1,0 +1,45 @@
+# 参考实现:`impl/scheduler/`(M2 第 1 片)
+
+> L1 推理调度的参考实现——**宿主为 OSAP 0.2 参考实现**(`docs/inference-scheduling.md` §5)。设计文档是权威;本 README 只讲结构与运行。
+> 状态:记账侧完整(修订 B 已上游化);并发额度是**修订 A 的本地模拟**(词表上游化前用本地策略参数);流背压不在范围(修订 C 延后)。
+
+## 结构
+
+```
+impl/
+  scheduler/
+    _host.py       OSAP 宿主导入引导(OSAP_IMPL 环境变量或兄弟目录)
+    routing.py     ADR-0002 阶梯(base → local → cloud)+ ADR-0004 中立(可解释、同档同权)
+    budget.py      预算:执行前检查(RATE_LIMIT)+ 事后 inference.metered 记账(OSAP 审计链)+ 派生聚合(可重建)
+    admission.py   修订 A 的本地模拟:max_in_flight / max_parallel(接收方执行前强制)
+    waits.py       跨任务等待边 DAG 检测(成环 POLICY_DENIED)
+    scheduler.py   组装:注册(优先级沿树继承)→ 提交 → 加权公平派发(3:2:1)→ suspend/resume
+  tests/           38 条单元测试(unittest)
+```
+
+## 运行
+
+前置:OSAP 参考实现检出为本仓库的兄弟目录 `../open-system-agent-protocol`(或 `OSAP_IMPL` 指向其 `impl/`)。
+
+```bash
+python3 -m unittest discover -s impl/tests -t impl
+```
+
+## 设计落点(与文档的对应)
+
+| 文档条款 | 实现 |
+|---|---|
+| §4.1 并发额度即授权 | `admission.InFlight`(`POLICY_DENIED`,`constraint` 指明哪条额度) |
+| §4.2 单写者 | 聚合只在 `Budget`(派生);权威在审计链;无锁 |
+| §4.3 等待 DAG | `waits.WaitGraph`(建边时环检测) |
+| §4.4 背压 | 消息层 `RATE_LIMIT` 复用;流层延后;任务级 = `suspend`/`resume`(调度器内部,无 wire) |
+| §4.5 优先级继承 + 防饿死 | `register_task(parent=...)` 继承根档位;派发 3:2:1 加权轮转 |
+| §6 记账/聚合 | `budget.Budget`(事件进 OSAP 审计链;聚合可 `rebuild`) |
+| §7 路由 | `routing.ModelRouter`(阶梯、固定/禁止/禁云策略、降级不静默出境) |
+| ADR-0004 中立 | 同档按质量排序、id 升序平局;用户自装模型同权;决策带 `reason` |
+
+## 非目标(本片)
+
+- 真实模型推理(executor 是注入的回调——任何推理栈都可接);
+- 持久化(Budget 的聚合在内存,重建靠 `rebuild()`;OSAP 侧 ledger 支持 JsonStore 落盘);
+- 跨进程调度(多实例提案的范围)。

@@ -1,0 +1,35 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The scheduler's host: the OSAP 0.2 reference implementation, checked
+      # out as the sibling directory the import bootstrap expects.
+      - uses: actions/checkout@v4
+        with:
+          repository: takethegame/open-system-agent-protocol
+          path: open-system-agent-protocol
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run the scheduler unit tests
+        run: python3 -m unittest discover -s impl/tests -t impl -v
+      - name: Lint the design docs (reference links resolve)
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          import re
+          broken = 0
+          for md in Path(".").rglob("*.md"):
+              text = md.read_text(encoding="utf-8")
+              for target in re.findall(r"\]\(([^)#h][^)]*)\)", text):
+                  if (md.parent / target).resolve().exists():
+                      continue
+                  print(f"BROKEN: {md} -> {target}")
+                  broken += 1
+          raise SystemExit(1 if broken else 0)
+          EOF
