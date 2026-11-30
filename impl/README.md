@@ -14,7 +14,11 @@ impl/
     admission.py   修订 A 的本地模拟:max_in_flight / max_parallel(接收方执行前强制)
     waits.py       跨任务等待边 DAG 检测(成环 POLICY_DENIED)
     scheduler.py   组装:注册(优先级沿树继承)→ 提交 → 加权公平派发(3:2:1)→ suspend/resume
-  tests/           38 条单元测试(unittest)
+  memory/        L2 记忆基底 + L3 能力画像(ADR-0003 四层模型的 L2/L3,见下)
+    _host.py       OSAP 宿主导入引导(与 scheduler/_host.py 同规;impl/ 不是包)
+    store.py       `MemoryStore`:remember(同意门 fail closed)/recall(主体分区、过滤先于排序、查询向量用完即弃)/forget(tombstone + 派生向量删除)/export(可携带担保)
+    profiles.py    `CapabilityMemory`:L3 能力画像(实测成功率/延迟 EWMA、离群抑制、按主体分区、用户可清除)
+  tests/           62 条单元测试(unittest)
 ```
 
 ## 运行
@@ -37,6 +41,10 @@ python3 -m unittest discover -s impl/tests -t impl
 | §6 记账/聚合 | `budget.Budget`(事件进 OSAP 审计链;聚合可 `rebuild`) |
 | §7 路由 | `routing.ModelRouter`(阶梯、固定/禁止/禁云策略、降级不静默出境) |
 | ADR-0004 中立 | 同档按质量排序、id 升序平局;用户自装模型同权;决策带 `reason` |
+
+## L2/L3 的范围裁定(ADR-0003)
+
+`memory/` 只做两件事:**L2 基底**(协议统一的一个可替换提供者,零特权;用户资产可导出可删除)与 **L3 运行画像**(OS 自己的知识:能力画像;调度画像在 `scheduler.Budget`)。用户内容记忆的**提供者**是生态位——本 store 是参考实现,不垄断。
 
 ## 非目标(本片)
 
