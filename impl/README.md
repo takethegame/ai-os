@@ -26,7 +26,12 @@ impl/
     dashboard.py   `TaskDashboard`(按主体分区的任务/进度)+ `NotificationCenter`(经 OSAP EventBroker:订阅授权/at-most-once 是 broker 的保证)
   distribution/  分发渠道(roadmap #5;ADR-0004:渠道多元)
     channel.py     `Channel`:manifest 按 OSAP schema + 签名验证 fail closed(`AUTH_DENIED`)、更新检查(数字感知版本比较)、撤销(pull + journal)、目录导出(防锁定)
-  tests/          106 条单元测试(含 M3 组合验证:test_composition.py)
+  triggers/      触发器注册表(docs/triggers.md 完整提案的实现)
+    _host.py       OSAP 宿主导入引导(同上)
+    conditions.py  受限条件子集:九算符合取、≤8 条款/2 KiB、无函数无递归无算术;缺失字段=不匹配,永不 raise
+    templates.py   模板只替换标量(`{{field.path}}`);未解析占位符=触发失败(终态),不静默空串
+    registry.py    `TriggerRegistry`:创建=同意 fail closed + 预授权 token 绑定;firing 至多一次(trigger+event 幂等键)、每次进 OSAP 审计链(`trigger.fired`/`exhausted`);重试封顶 3 + `exhausted` 终态、连续失败 5 熔断自停、**级联深度 1**(firing 的产物事件禁止再入判定);撤销级联到 token;按主体分区
+  tests/          133 条单元测试(含 M3 组合验证:test_composition.py)
 ```
 
 ## 运行
