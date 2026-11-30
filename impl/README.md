@@ -21,7 +21,10 @@ impl/
     _host.py       OSAP 宿主导入引导(与 scheduler/_host.py 同规;impl/ 不是包)
     store.py       `MemoryStore`:remember(同意门 fail closed)/recall(主体分区、过滤先于排序、查询向量用完即弃)/forget(tombstone + 派生向量删除)/export(可携带担保)
     profiles.py    `CapabilityMemory`:L3 能力画像(实测成功率/延迟 EWMA、离群抑制、按主体分区、用户可清除)
-  tests/           77 条单元测试(unittest)
+  shell/         同意呈现 + 任务面板 + 通知中心(architecture.md §2.3 的"信任锚点";纯呈现层)
+    consent.py     `ConsentShell`:render 完整渲染决策要素(风险/动作/资源/摘要/预览/TTL/过期)+ 拒绝永可选 + 无预选;decide 只是把人的选择递给 OSAP ConsentFlow(grant/PCS 签名/审计),**零协议外特权**——伪造回执验不过
+    dashboard.py   `TaskDashboard`(按主体分区的任务/进度)+ `NotificationCenter`(经 OSAP EventBroker:订阅授权/at-most-once 是 broker 的保证)
+  tests/           93 条单元测试(unittest)
 ```
 
 ## 运行
@@ -44,6 +47,10 @@ python3 -m unittest discover -s impl/tests -t impl
 | §6 记账/聚合 | `budget.Budget`(事件进 OSAP 审计链;聚合可 `rebuild`) |
 | §7 路由 | `routing.ModelRouter`(阶梯、固定/禁止/禁云策略、降级不静默出境) |
 | ADR-0004 中立 | 同档按质量排序、id 升序平局;用户自装模型同权;决策带 `reason` |
+
+## Shell 的呈现承诺(§2.3 + ADR-0004)
+
+Shell 是呈现层不是信任根:四条可测试的承诺——(1) 决策要素全部渲染;(2) 拒绝永远可选(即使请求方没给);(3) 无预选项,未渲染的选项不可选(无暗门);(4) 授权只能经 OSAP 流产生(PCS 签名),Shell 无法凭空造回执。第三方 Shell 实现同样承诺即同等有效。
 
 ## 产物层的 ADR-0004 裁定
 
