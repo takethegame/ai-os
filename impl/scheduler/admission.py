@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The AI OS Authors
-"""Concurrency quota admission — the local simulation of OSAP revision A.
+"""Concurrency quota admission — OSAP revision A, receiver side.
 
 Revision A (`docs/osap-revisions/A-capability-concurrency-quota.md`)
-puts `max_in_flight`/`max_parallel` into the capability-token
-constraint vocabulary; until it is upstreamed, the scheduler enforces
-the same semantics from local policy. The enforcement point is the
-same one the revision will use: the receiver, before execution.
+is upstreamed (OSAP commit b61ea2c): `max_in_flight`/`max_parallel`
+are now token-constraint vocabulary, with attenuation monotone (child
+≤ parent) and a child that invents a quota refused at issuance. This
+module is the RECEIVER-side enforcement the revision assigns to this
+checkpoint: per-token in-flight/parallel counting before execution,
+`POLICY_DENIED` naming the exact constraint. The counts are transient
+by design — "in flight" means in this process, right now.
 """
 
 from ._host import ensure_osap
