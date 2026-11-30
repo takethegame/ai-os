@@ -17,6 +17,11 @@ jobs:
         with:
           python-version: "3.11"
       - name: Run the scheduler unit tests
+        env:
+          # The CI workspace nests both checkouts under one root, so the
+          # sibling default does not apply — point the bootstrap at the
+          # OSAP checkout explicitly.
+          OSAP_IMPL: open-system-agent-protocol/impl
         run: python3 -m unittest discover -s impl/tests -t impl -v
       - name: Lint the design docs (reference links resolve)
         run: |
