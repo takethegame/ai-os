@@ -19,7 +19,7 @@
 
 | 文档 | 内容 | 状态 |
 |---|---|---|
-| [`docs/architecture.md`](docs/architecture.md) | AI OS 能力栈总设计:传统 OS → AI OS 映射、三个深层判断、与 OSAP 的关系 | 基线 |
+| [`docs/architecture.md`](docs/architecture.md) | AI OS 能力栈总设计:传统 OS → AI OS 映射、四个深层判断(含协议方 vs 内容方试金石)、与 OSAP 的关系 | 基线 |
 | [`docs/inference-scheduling.md`](docs/inference-scheduling.md) | 推理调度:模型路由、token 预算、优先级与抢占 | 骨架,待立项 |
 | [`docs/memory-subsystem.md`](docs/memory-subsystem.md) | 记忆四层模型(ADR-0003):Agent 私有记忆自持,跨 App 用户记忆协议统一/存储多元,OS 自持运行记忆 | 骨架,待立项 |
 | [`docs/triggers.md`](docs/triggers.md) | 触发器/自动化:事件 → 预授权动作 | 骨架,待立项 |
