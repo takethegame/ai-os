@@ -16,7 +16,7 @@
 | 3 | L3 产物存储 | **✅ `impl/artifacts/`**(2026-11-30):`obj://sha256` 内容寻址(与 OSAP ContextFabric 互通)、blob 去重不泄漏、版本链、subject 配额、LRU 缓存、forget/erase/export;协议归 OSAP,引擎是可换参考实现 | 存储后端的真实实现(文件/S3 形态) | M2 第 3 片 |
 | 4 | L7 Shell | **✅ `impl/shell/`**(2026-11-30):ConsentShell(四条呈现承诺:完整渲染/拒绝永可选/无预选/零协议外特权)、TaskDashboard(主体分区)、NotificationCenter(走 EventBroker);呈现规范见 [`shell-spec.md`](docs/shell-spec.md)(V1–V5 契约) | 第三方 Shell 的呈现竞争 | M2 第 4 片 + M4 |
 | 5 | L8 分发 | **✅ `impl/distribution/`**(2026-11-30):`Channel`(publish 签名 fail closed、数字感知更新检查、pull 撤销 + journal、**目录导出防锁定**;渠道多元互不共享状态);设计见 [`distribution.md`](docs/distribution.md) | 技能市场的真实渠道运营 | M2 第 5 片 + M4 |
-| 6 | 触发器 | `triggers.md` 细化 + `impl/triggers/` | #1(记账)+ OSAP 事件(已有) | 骨架 → 待立项 |
+| 6 | 触发器 | **完整提案已完成**:`triggers.md` M1 细化——预授权 = 签发时封顶的能力 token(修订 A 词表)、条件 = 数据的受限合取(无求值面)、模板只替换不求值 + 填充后完整重校验、失效收敛(重试封顶/exhausted 终态/熔断/级联截断);wire 仅 1 项小修订(`trigger.*` 审计事件,随实现立项) | 维护者评审 → `impl/triggers/` 参考实现 | 完整提案 → 待评审 |
 
 > **立项纪律(ADR-0004)**:每个服务立项时 MUST 先过试金石——本层 OS 拥有的是**协议、参考实现,还是内容**?内容可携带、参考实现零特权、竞争中立。#3 产物存储 / #4 Shell / #5 分发立项时预防性应用(产物 `obj://` 存储多元、同意呈现可竞争、渠道多元)。
 
