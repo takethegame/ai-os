@@ -1,7 +1,7 @@
 # ADR-0001:OS 层记忆只存调度记忆与能力画像
 
 - 状态:已接受(2026-11-30)
-- 关联:`docs/memory-subsystem.md` §0、`docs/architecture.md` §2.1/§4.2
+- 关联:`docs/memory-subsystem.md` §0、`docs/architecture.md` §2.1/§4.2;**由 ADR-0003 补充**——L2 跨 App 用户记忆的协议边界(本 ADR 只裁定 L3)
 
 ## 决定
 
