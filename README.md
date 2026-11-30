@@ -21,7 +21,7 @@
 |---|---|---|
 | [`docs/architecture.md`](docs/architecture.md) | AI OS 能力栈总设计:传统 OS → AI OS 映射、四个深层判断(含协议方 vs 内容方试金石)、与 OSAP 的关系 | 基线 |
 | [`docs/inference-scheduling.md`](docs/inference-scheduling.md) | 推理调度(完整提案,M1 ✅):模型路由、token 预算、**并发控制模型**、基线能力契约、抢占与恢复 | 待评审(依赖的 OSAP 修订 B 已上游化) |
-| [`impl/`](impl/README.md) | L1 调度器 + L2 记忆基底/L3 画像 + 产物存储引擎 + **Shell**(同意呈现:完整渲染/拒绝永可选/无预选/零协议外特权;任务面板;通知中心);93 条单元测试 | M2 第 1–4 片 |
+| [`impl/`](impl/README.md) | L1 调度器 + L2 记忆基底/L3 画像 + 产物存储引擎 + Shell + **分发渠道**(签名 fail closed/更新检查/撤销/目录导出)+ **M3 组合验证**(分页→沉淀→recall 闭环、擦除后链仍完整);106 条单元测试 | M2 ✅ + M3 ✅ |
 | [`docs/memory-subsystem.md`](docs/memory-subsystem.md) | 记忆四层模型(ADR-0003):Agent 私有记忆自持,跨 App 用户记忆协议统一/存储多元,OS 自持运行记忆 | 骨架,待立项 |
 | [`docs/triggers.md`](docs/triggers.md) | 触发器/自动化:事件 → 预授权动作 | 骨架,待立项 |
 | [`docs/osap-revisions/`](docs/osap-revisions/) | OSAP 修订提案 A/B/C:并发额度词表、`inference.metered` 记账事件(**✅ 已上游化**)、流 credit 背压(⏸ 压测阶段) | B 已上游化;A 暂缓;C 延后 |

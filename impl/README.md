@@ -24,7 +24,9 @@ impl/
   shell/         同意呈现 + 任务面板 + 通知中心(architecture.md §2.3 的"信任锚点";纯呈现层)
     consent.py     `ConsentShell`:render 完整渲染决策要素(风险/动作/资源/摘要/预览/TTL/过期)+ 拒绝永可选 + 无预选;decide 只是把人的选择递给 OSAP ConsentFlow(grant/PCS 签名/审计),**零协议外特权**——伪造回执验不过
     dashboard.py   `TaskDashboard`(按主体分区的任务/进度)+ `NotificationCenter`(经 OSAP EventBroker:订阅授权/at-most-once 是 broker 的保证)
-  tests/           93 条单元测试(unittest)
+  distribution/  分发渠道(roadmap #5;ADR-0004:渠道多元)
+    channel.py     `Channel`:manifest 按 OSAP schema + 签名验证 fail closed(`AUTH_DENIED`)、更新检查(数字感知版本比较)、撤销(pull + journal)、目录导出(防锁定)
+  tests/          106 条单元测试(含 M3 组合验证:test_composition.py)
 ```
 
 ## 运行
@@ -47,6 +49,10 @@ python3 -m unittest discover -s impl/tests -t impl
 | §6 记账/聚合 | `budget.Budget`(事件进 OSAP 审计链;聚合可 `rebuild`) |
 | §7 路由 | `routing.ModelRouter`(阶梯、固定/禁止/禁云策略、降级不静默出境) |
 | ADR-0004 中立 | 同档按质量排序、id 升序平局;用户自装模型同权;决策带 `reason` |
+
+## M3 组合验证(impl/tests/test_composition.py)
+
+五层闭环:同意(Shell 渲染→人允许→PCS 回执)→ 调度步进(记账进 OSAP 审计链)→ 产物(obj:// 句柄)→ 分页沉淀(suspend → episode 记忆,首次同意)→ resume 完成 → recall 找回沉淀上下文;预算与链重放一致;**用户擦除(forget + erase)后数据消亡、授权链仍完整可验证**——审计是记录不是内容。三层纪律在组合下依然成立(同意门/无暗门选项/主体分区)。
 
 ## Shell 的呈现承诺(§2.3 + ADR-0004)
 
