@@ -16,6 +16,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      # The OSAP host needs these (its own CI installs the same set).
+      - run: python3 -m pip install -r open-system-agent-protocol/requirements.txt
       - name: Run the scheduler unit tests
         env:
           # The CI workspace nests both checkouts under one root, so the
