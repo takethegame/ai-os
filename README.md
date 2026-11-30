@@ -23,7 +23,7 @@
 | [`docs/inference-scheduling.md`](docs/inference-scheduling.md) | 推理调度:模型路由、token 预算、优先级与抢占 | 骨架,待立项 |
 | [`docs/memory-subsystem.md`](docs/memory-subsystem.md) | 记忆四层模型(ADR-0003):Agent 私有记忆自持,跨 App 用户记忆协议统一/存储多元,OS 自持运行记忆 | 骨架,待立项 |
 | [`docs/triggers.md`](docs/triggers.md) | 触发器/自动化:事件 → 预授权动作 | 骨架,待立项 |
-| [`docs/adr/`](docs/adr/) | 架构决策记录(记忆范围、自带基线模型) | 持续 |
+| [`docs/adr/`](docs/adr/) | 架构决策记录(记忆范围、基线模型、记忆分层、协议方 vs 内容方试金石) | 持续 |
 | [`roadmap.md`](roadmap.md) | 建设顺序与里程碑 | 基线 |
 
 ## 设计规范(与 OSAP 同规)
