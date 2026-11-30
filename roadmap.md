@@ -12,7 +12,7 @@
 | # | 层 | 交付物 | 依赖 | 状态 |
 |---|---|---|---|---|
 | 1 | L1 推理调度 | **完整提案已完成**:`inference-scheduling.md` M1 细化——并发控制模型(五类对象)、wire 零变更核对(仅 2 项 OSAP 修订:并发额度词表 + 记账事件形状)、基线能力契约、抢占/恢复、完整威胁模型;**自带基线模型已裁定(ADR-0002)**:OS 内置小型本地模型为资源 0 | 维护者评审;OSAP 修订提案 A/B/C(先文档后实现);`impl/scheduler/` | 完整提案 → 待评审 |
-| 2 | L2 记忆子系统 | `memory-subsystem.md` 细化(含 DPIA)+ `impl/memory/` + OSAP 侧 `mem://` 修订——**四层模型已裁定(ADR-0001+ADR-0003)**:L1 App 自持、L2 协议统一/存储多元、L3 OS 运行记忆 | #1(上下文分页联动) | 骨架 → 待立项 |
+| 2 | L2 记忆子系统 | **完整提案 + 实现**:`memory-subsystem.md` M1 细化(五条开放问题全裁定 + **DPIA §6**)+ `impl/memory/`(L2 基底 + L3 画像,24 条测试)+ `mem://` 已进 OSAP URI 表(`c7ee2bc`) | 维护者评审(§6 DPIA 的残余声明是关键点) | 完整提案 + 实现 → 待评审 |
 | 3 | L3 产物存储 | **✅ `impl/artifacts/`**(2026-11-30):`obj://sha256` 内容寻址(与 OSAP ContextFabric 互通)、blob 去重不泄漏、版本链、subject 配额、LRU 缓存、forget/erase/export;协议归 OSAP,引擎是可换参考实现 | 存储后端的真实实现(文件/S3 形态) | M2 第 3 片 |
 | 4 | L7 Shell | **✅ `impl/shell/`**(2026-11-30):ConsentShell(四条呈现承诺:完整渲染/拒绝永可选/无预选/零协议外特权)、TaskDashboard(主体分区)、NotificationCenter(走 EventBroker);呈现规范见 [`shell-spec.md`](docs/shell-spec.md)(V1–V5 契约) | 第三方 Shell 的呈现竞争 | M2 第 4 片 + M4 |
 | 5 | L8 分发 | **✅ `impl/distribution/`**(2026-11-30):`Channel`(publish 签名 fail closed、数字感知更新检查、pull 撤销 + journal、**目录导出防锁定**;渠道多元互不共享状态);设计见 [`distribution.md`](docs/distribution.md) | 技能市场的真实渠道运营 | M2 第 5 片 + M4 |
