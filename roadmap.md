@@ -13,9 +13,9 @@
 |---|---|---|---|---|
 | 1 | L1 推理调度 | **完整提案已完成**:`inference-scheduling.md` M1 细化——并发控制模型(五类对象)、wire 零变更核对(仅 2 项 OSAP 修订:并发额度词表 + 记账事件形状)、基线能力契约、抢占/恢复、完整威胁模型;**自带基线模型已裁定(ADR-0002)**:OS 内置小型本地模型为资源 0 | 维护者评审;OSAP 修订提案 A/B/C(先文档后实现);`impl/scheduler/` | 完整提案 → 待评审 |
 | 2 | L2 记忆子系统 | `memory-subsystem.md` 细化(含 DPIA)+ `impl/memory/` + OSAP 侧 `mem://` 修订——**四层模型已裁定(ADR-0001+ADR-0003)**:L1 App 自持、L2 协议统一/存储多元、L3 OS 运行记忆 | #1(上下文分页联动) | 骨架 → 待立项 |
-| 3 | L3 产物存储 | `artifact-store.md`(版本、配额、缓存、GC)+ `impl/artifacts/` | OSAP `obj://`/refs(已有) | 未立项 |
-| 4 | L7 Shell | `shell-consent-ui.md`(同意呈现、任务面板、通知中心;协议零新增,纯呈现) | #1/#2(有物可呈现) | 未立项 |
-| 5 | L8 分发 | `distribution.md`(技能市场、更新、撤销;manifest 签名复用) | OSAP manifest/provenance(已有) | 未立项 |
+| 3 | L3 产物存储 | **✅ `impl/artifacts/`**(2026-11-30):`obj://sha256` 内容寻址(与 OSAP ContextFabric 互通)、blob 去重不泄漏、版本链、subject 配额、LRU 缓存、forget/erase/export;协议归 OSAP,引擎是可换参考实现 | 存储后端的真实实现(文件/S3 形态) | M2 第 3 片 |
+| 4 | L7 Shell | **✅ `impl/shell/`**(2026-11-30):ConsentShell(四条呈现承诺:完整渲染/拒绝永可选/无预选/零协议外特权)、TaskDashboard(主体分区)、NotificationCenter(走 EventBroker) | 第三方 Shell 的呈现竞争 | M2 第 4 片 |
+| 5 | L8 分发 | **✅ `impl/distribution/`**(2026-11-30):`Channel`(publish 签名 fail closed、数字感知更新检查、pull 撤销 + journal、**目录导出防锁定**;渠道多元互不共享状态) | 技能市场的真实渠道运营 | M2 第 5 片 |
 | 6 | 触发器 | `triggers.md` 细化 + `impl/triggers/` | #1(记账)+ OSAP 事件(已有) | 骨架 → 待立项 |
 
 > **立项纪律(ADR-0004)**:每个服务立项时 MUST 先过试金石——本层 OS 拥有的是**协议、参考实现,还是内容**?内容可携带、参考实现零特权、竞争中立。#3 产物存储 / #4 Shell / #5 分发立项时预防性应用(产物 `obj://` 存储多元、同意呈现可竞争、渠道多元)。
@@ -24,8 +24,8 @@
 
 - **M0 设计基线(本提交)**:架构总设计 + 三份骨架 + 本路线;
 - **M1 首个立项(✅ 2026-11-30,已完成)**:选定 #1 推理调度,细化为完整设计——并发控制模型(五类对象:推理/状态/等待/背压/优先级继承)、wire 零变更核对(仅 2 项 OSAP 修订:并发额度词表、记账事件形状)、基线能力契约、抢占/恢复、完整威胁模型;待评审后进入参考实现;
-- **M2 首个参考实现(▶ 第 1–2 片已落地,2026-11-30)**:第 2 片 = `impl/memory/`——L2 记忆基底(remember 同意门 fail closed、recall 主体分区/过滤先于排序/查询向量不留存、forget tombstone + 派生向量删除、export 可携带)+ L3 能力画像(EWMA/离群抑制/可清除);第 3 片 = `impl/artifacts/`——`obj://sha256` 内容寻址、blob 去重(跨主体共享/记录分区)、版本链、subject 配额(执行前 `RATE_LIMIT`)、LRU 缓存、forget/erase 与 OSAP ContextFabric 语义一致、export 可携带;后端 seam 注入(存储多元);第 4 片 = `impl/shell/`(同意呈现层:完整渲染/拒绝永可选/无预选/零协议外特权——决策只经 OSAP ConsentFlow 产生 PCS 签名回执;任务面板按主体分区;通知中心走 EventBroker)+ 16 条新测试(累计 93);宿主为 OSAP 0.2 参考实现;零 wire 变更原则验证(能在"只装 OSAP + 该层"的单设备上工作);`impl/scheduler/`——路由(ADR-0002 阶梯 + ADR-0004 中立)、预算记账(经 OSAP `inference.metered` 审计链 + 派生聚合可重建)、并发额度(修订 A 本地模拟)、等待 DAG、加权公平派发(3:2:1,批处理保底)、suspend/resume;38 条单元测试 + CI(拉取 OSAP 宿主跑测试);宿主为 OSAP 0.2 参考实现;零 wire 变更原则验证(能在"只装 OSAP + 该层"的单设备上工作);**前置:OSAP 修订提案 B 已上游化**(✅ `inference.metered`,OSAP `eaace5c`);A 并发额度词表随准入实现一并评审,C 流 credit 延后至压测阶段(维护者裁定);
-- **M3 栈组合**:两个以上已立项层的组合验证(如调度 + 记忆:分页 → episode 沉淀 → recall);
+- **M2 首个参考实现(▶ 第 1–2 片已落地,2026-11-30)**:第 2 片 = `impl/memory/`——L2 记忆基底(remember 同意门 fail closed、recall 主体分区/过滤先于排序/查询向量不留存、forget tombstone + 派生向量删除、export 可携带)+ L3 能力画像(EWMA/离群抑制/可清除);第 3 片 = `impl/artifacts/`——`obj://sha256` 内容寻址、blob 去重(跨主体共享/记录分区)、版本链、subject 配额(执行前 `RATE_LIMIT`)、LRU 缓存、forget/erase 与 OSAP ContextFabric 语义一致、export 可携带;后端 seam 注入(存储多元);第 4 片 = `impl/shell/`(同意呈现层:完整渲染/拒绝永可选/无预选/零协议外特权——决策只经 OSAP ConsentFlow 产生 PCS 签名回执;任务面板按主体分区;通知中心走 EventBroker)+ 16 条新测试(累计 93);第 5 片 = `impl/distribution/`(见上表)#5;13 条新测试(累计 106);宿主为 OSAP 0.2 参考实现;零 wire 变更原则验证(能在"只装 OSAP + 该层"的单设备上工作);`impl/scheduler/`——路由(ADR-0002 阶梯 + ADR-0004 中立)、预算记账(经 OSAP `inference.metered` 审计链 + 派生聚合可重建)、并发额度(修订 A 本地模拟)、等待 DAG、加权公平派发(3:2:1,批处理保底)、suspend/resume;38 条单元测试 + CI(拉取 OSAP 宿主跑测试);宿主为 OSAP 0.2 参考实现;零 wire 变更原则验证(能在"只装 OSAP + 该层"的单设备上工作);**前置:OSAP 修订提案 B 已上游化**(✅ `inference.metered`,OSAP `eaace5c`);A 并发额度词表随准入实现一并评审,C 流 credit 延后至压测阶段(维护者裁定);
+- **M3 栈组合(✅ 2026-11-30)**:`impl/tests/test_composition.py` 五层闭环——同意(Shell 渲染→人允许→PCS 回执)→ 调度步进(记账进 OSAP 审计链)→ 产物(obj://)→ 分页沉淀(suspend → episode 记忆,首次同意)→ resume 完成 → recall 找回;预算 = 链重放一致;**擦除后数据消亡、授权链幸存**;组合下各层纪律仍成立(同意门/无暗门选项/主体分区);
 - **M4 生态层**:Shell 呈现规范 + 分发设计(依赖 M2/M3 稳定)。
 
 ## 刻意延后
