@@ -26,6 +26,9 @@ from triggers import TriggerRegistry
 from osap import Bus, OsapError, capability, envelope
 from osap.audit import verify_chain
 from osap.clock import parse_timestamp
+from osap.semantic import bag_of_words
+
+from memory import ConsentGate, MemoryStore
 
 FIXED = lambda: datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 SUBJECT = "user-alice"
@@ -162,3 +165,89 @@ class BusCompositionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+MEMORY_AGENT = "agent://os.memory/service#1"
+
+
+class MemoryWireTests(unittest.TestCase):
+    """cap://os/memory rides the same gate — the capability-surface contract.
+
+    The Bus gate is stateless (subject/audience/task); the memory service
+    re-checks validity and consent before touching the store, which is
+    the §5 split applied to an OS service.
+    """
+
+    def build(self, *, token_overrides=None):
+        self.token = token(
+            cap_id="cap_memory_0001",
+            audience=MEMORY_AGENT,
+            actions=["read", "write"],
+            resources=["mem://user-alice/*"],
+            **(token_overrides or {}),
+        )
+        self.authority = capability.CapabilityAuthority()
+        self.authority.issue(self.token)
+
+        def checker(message, auth):
+            if auth.get("cap_id") != self.token["cap_id"]:
+                raise OsapError("CAPABILITY_UNKNOWN", "unknown cap_id")
+            self.authority.check_binding(
+                self.token, message, audience=(message.get("to") or {}).get("agent", "")
+            )
+
+        self.bus = Bus(auth_checker=checker)
+        self.bus.handshake({"osap": "0.1"})
+        self.memory = MemoryStore(
+            embed=bag_of_words,
+            consent=ConsentGate(verifier=lambda *args: True),
+            clock=FIXED,
+        )
+        self.sequence = 0
+
+    def call(self, action, data):
+        self.sequence += 1
+        message = {
+            "osap": "0.1",
+            "id": f"msg_memory_{self.sequence}",
+            "type": "request",
+            "from": AGENT,
+            "to": {"agent": MEMORY_AGENT},
+            "task": {"id": TASK_ID, "root": TASK_ID, "mode": "supervisor"},
+            "auth": {"cap_id": self.token["cap_id"], "token": "opaque-reference-token"},
+            "deadline": "2026-11-30T12:05:00Z",
+            "body": {"schema": "osap.memory/v1", "data": {"action": action, **data}},
+            "ts": TS,
+        }
+        envelope.validate(message)
+        self.bus.receive(message)  # §5.4 binding gate
+        # The service side owns the stateful checks (§5).
+        self.authority.check_validity(self.token, now=parse_timestamp(message["ts"]))
+        if action == "remember":
+            return self.memory.remember(
+                data["subject"], data["scope"], data["content"],
+                agent=AGENT, consent_receipt_id=data.get("consent_receipt_id"),
+            )
+        return self.memory.recall(data["subject"], data["query"])
+
+    def test_remember_and_recall_ride_the_bus(self):
+        self.build()
+        record = self.call("remember", {
+            "subject": SUBJECT, "scope": "preference", "content": "prefers morning meetings",
+            "consent_receipt_id": "cr_mem_1",
+        })
+        self.assertTrue(record["id"].startswith(f"mem://{SUBJECT}/preference/"))
+        found = self.call("recall", {"subject": SUBJECT, "query": "morning meetings"})
+        self.assertEqual([item["content"] for item in found], ["prefers morning meetings"])
+        self.assertEqual(self.bus.side_effects, 2)
+
+    def test_the_bus_gate_is_stateless_and_the_service_owns_validity(self):
+        self.build(token_overrides={"exp": 1796040000})  # expires at TS
+        with self.assertRaises(OsapError) as caught:
+            self.call("remember", {
+                "subject": SUBJECT, "scope": "preference", "content": "too late",
+                "consent_receipt_id": "cr_mem_1",
+            })
+        self.assertEqual(caught.exception.code, "CAPABILITY_REVOKED")
+        self.assertEqual(self.bus.side_effects, 1)  # the Bus routed it (binding was fine)
+        self.assertEqual(self.memory.export(SUBJECT), [])  # the service refused before the write
