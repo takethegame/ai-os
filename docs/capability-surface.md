@@ -34,8 +34,8 @@
 
 ## 2. 与参考实现的关系
 
-- 已 wire:`cap://os/triggers`(firing 经 Bus)、`cap://os/memory` 的 `remember`/`recall`(经 Bus;服务侧复核有效期;每次调用记 `capability.exercised`,链可验证)、`cap://os/inference/route`(记账经 `inference.metered` 审计链)——见 `impl/tests/test_bus_composition.py`;
-- 进程内:`cap://os/memory/profile`/`observe`、`cap://os/artifacts/*` 的行为已实现并有测试,但调用是直接函数调用——wire 化随各自能力的正式化推进;
+- 已 wire:`cap://os/triggers`(firing 经 Bus)、`cap://os/memory` 的 `remember`/`recall`/`profile`/`observe`、`cap://os/artifacts` 的 `put`/`get`、`cap://os/inference/route`(记账经 `inference.metered` 审计链)——见 `impl/tests/test_bus_composition.py`;服务侧复核有效期与主体归属(`observe` 只能自报,跨 Agent 投毒被拒);
+- 进程内:`cap://os/artifacts` 的 `forget`/`export`(用户动作)与 `share`(L3 egress,未实现)——wire 化随该能力的正式化推进;
 - **能力面是契约不是实现**:第三方记忆提供者、第三方产物后端、第三方 Shell 走同一组能力 URI 与同一组审计动作;这正是 ADR-0004 的"参考实现零特权"。
 
 ## 3. 已解决与开放问题

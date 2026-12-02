@@ -28,7 +28,8 @@ from osap.audit import AuditLedger, verify_chain
 from osap.clock import parse_timestamp
 from osap.semantic import bag_of_words
 
-from memory import ConsentGate, MemoryStore
+from artifacts import ArtifactStore
+from memory import CapabilityMemory, ConsentGate, MemoryStore
 
 FIXED = lambda: datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 SUBJECT = "user-alice"
@@ -373,3 +374,217 @@ class ReissueTests(unittest.TestCase):
         self.assertEqual(second["token_id"], "cap_new")
         ledger = self.registry._ledger_for(self.record["trigger_id"])
         self.assertEqual(len(ledger.events), 1)  # one swap, one audit entry
+
+
+ARTIFACTS_AGENT = "agent://system/artifacts#1"
+
+
+class ArtifactWireTests(unittest.TestCase):
+    """cap://os/artifacts on the wire — content-addressed and partitioned.
+
+    The Bus gate checks the binding; the store owns quota and subject
+    partitioning. Two failure classes make the split concrete: a bad
+    binding never reaches the store, while a genuine quota refusal
+    happens after the Bus has routed the request.
+    """
+
+    def build(self, *, quota_bytes=None):
+        self.token = token(
+            cap_id="cap_artifacts_0001",
+            audience=ARTIFACTS_AGENT,
+            actions=["read", "write"],
+            resources=["obj://sha256:*"],
+        )
+        self.authority = capability.CapabilityAuthority(clock=FIXED)
+        self.authority.issue(self.token)
+
+        def checker(message, auth):
+            if auth.get("cap_id") != self.token["cap_id"]:
+                raise OsapError("CAPABILITY_UNKNOWN", "unknown cap_id")
+            self.authority.check_binding(
+                self.token, message, audience=(message.get("to") or {}).get("agent", "")
+            )
+
+        self.bus = Bus(auth_checker=checker)
+        self.bus.handshake({"osap": "0.1"})
+        self.store = ArtifactStore(clock=FIXED, quota_bytes=quota_bytes)
+        self.ledger = AuditLedger(trace_id="trace_artifacts_wire", clock=FIXED)
+        self.sequence = 0
+
+    def call(self, action, data):
+        self.sequence += 1
+        message = {
+            "osap": "0.1",
+            "id": f"msg_artifacts_{self.sequence}",
+            "type": "request",
+            "from": AGENT,
+            "to": {"agent": ARTIFACTS_AGENT},
+            "task": {"id": TASK_ID, "root": TASK_ID, "mode": "supervisor"},
+            "auth": {"cap_id": self.token["cap_id"], "token": "opaque-reference-token"},
+            "deadline": "2026-11-30T12:05:00Z",
+            "body": {"schema": "osap.artifacts/v1", "data": {"action": action, **data}},
+            "ts": TS,
+        }
+        envelope.validate(message)
+        self.bus.receive(message)  # §5.4 binding gate
+        self.authority.check_validity(self.token, now=parse_timestamp(TS))
+
+        if action == "put":
+            result = self.store.put(
+                data["subject"], data["name"], data["content"].encode("utf-8")
+            )
+            target = result["uri"]
+        else:
+            result = self.store.get(data["subject"], data["uri"])
+            target = data["uri"]
+
+        self.ledger.append({
+            "actor": AGENT,
+            "action": "capability.exercised",
+            "target": target,
+            "decision": "allow",
+            "extensions": {"capability": "cap://os/artifacts", "operation": action},
+        })
+        return result
+
+    def test_put_and_get_ride_the_bus(self):
+        self.build()
+        record = self.call("put", {
+            "subject": SUBJECT, "name": "report.txt", "content": "quarterly report",
+        })
+        self.assertTrue(record["uri"].startswith("obj://sha256:"))
+        content = self.call("get", {"subject": SUBJECT, "uri": record["uri"]})
+        self.assertEqual(content, b"quarterly report")
+        self.assertEqual(self.bus.side_effects, 2)
+        events = self.ledger.events
+        self.assertEqual([event["target"] for event in events], [record["uri"], record["uri"]])
+        self.assertTrue(self.ledger.verify())
+
+    def test_a_quota_refusal_is_the_stores_not_the_buss(self):
+        self.build(quota_bytes=4)
+        with self.assertRaises(OsapError) as caught:
+            self.call("put", {
+                "subject": SUBJECT, "name": "big.txt", "content": "too large",
+            })
+        self.assertEqual(caught.exception.code, "RATE_LIMIT")
+        self.assertEqual(self.bus.side_effects, 1)  # routed: binding and validity were fine
+        self.assertEqual(self.ledger.events, [])    # no successful exercise to audit
+
+
+class ProfileWireTests(unittest.TestCase):
+    """cap://os/memory/profile|observe — the L3 surface, self-report only.
+
+    `observe` is a write by an agent about ITSELF: the service compares
+    the reported agent with the envelope sender, so one app cannot
+    poison another's profile through the wire. `profile` is the
+    scheduler's read, subject-partitioned like L2.
+    """
+
+    def build(self):
+        self.memory_agent = MEMORY_AGENT
+        self.app_token = token(
+            cap_id="cap_observe_0001",
+            subject=CALENDAR,
+            audience=self.memory_agent,
+            actions=["write"],
+            resources=[f"mem://{SUBJECT}/capability/*"],
+        )
+        self.scheduler_token = token(
+            cap_id="cap_profile_0001",
+            audience=self.memory_agent,
+            actions=["read"],
+            resources=[f"mem://{SUBJECT}/scheduling/*"],
+        )
+        self.tokens = {
+            self.app_token["cap_id"]: self.app_token,
+            self.scheduler_token["cap_id"]: self.scheduler_token,
+        }
+        self.authority = capability.CapabilityAuthority(clock=FIXED)
+        for item in self.tokens.values():
+            self.authority.issue(item)
+
+        def checker(message, auth):
+            item = self.tokens.get(auth.get("cap_id"))
+            if item is None:
+                raise OsapError("CAPABILITY_UNKNOWN", "unknown cap_id")
+            self.authority.check_binding(
+                item, message, audience=(message.get("to") or {}).get("agent", "")
+            )
+
+        self.bus = Bus(auth_checker=checker)
+        self.bus.handshake({"osap": "0.1"})
+        self.profiles = CapabilityMemory(clock=FIXED)
+        self.ledger = AuditLedger(trace_id="trace_profiles_wire", clock=FIXED)
+        self.sequence = 0
+
+    def call(self, item, action, data):
+        self.sequence += 1
+        sender = item["subject"]
+        message = {
+            "osap": "0.1",
+            "id": f"msg_profile_{self.sequence}",
+            "type": "request",
+            "from": sender,
+            "to": {"agent": self.memory_agent},
+            "task": {"id": TASK_ID, "root": TASK_ID, "mode": "supervisor"},
+            "auth": {"cap_id": item["cap_id"], "token": "opaque-reference-token"},
+            "deadline": "2026-11-30T12:05:00Z",
+            "body": {"schema": "osap.memory/v1", "data": {"action": action, **data}},
+            "ts": TS,
+        }
+        envelope.validate(message)
+        self.bus.receive(message)
+        self.authority.check_validity(item, now=parse_timestamp(TS))
+
+        if action == "observe":
+            if data["agent"] != sender:
+                # Self-report only: the envelope sender IS the subject.
+                raise OsapError(
+                    "POLICY_DENIED", "an app may only observe its own runtime results"
+                )
+            self.profiles.observe(
+                data["subject"], data["agent"],
+                success=data["success"], latency_ms=data["latency_ms"],
+            )
+            result = {"observed": True}
+            target = f"mem://{data['subject']}/capability/{data['agent']}"
+        else:
+            result = self.profiles.profile(data["subject"], data["agent"])
+            target = f"mem://{data['subject']}/capability/{data['agent']}"
+
+        self.ledger.append({
+            "actor": sender,
+            "action": "capability.exercised",
+            "target": target,
+            "decision": "allow",
+            "extensions": {"capability": "cap://os/memory", "operation": action},
+        })
+        return result
+
+    def test_a_self_report_becomes_a_readable_profile(self):
+        self.build()
+        self.call(self.app_token, "observe", {
+            "subject": SUBJECT, "agent": CALENDAR, "success": True, "latency_ms": 100,
+        })
+        self.call(self.app_token, "observe", {
+            "subject": SUBJECT, "agent": CALENDAR, "success": False, "latency_ms": 300,
+        })
+        profile = self.call(self.scheduler_token, "profile", {
+            "subject": SUBJECT, "agent": CALENDAR,
+        })
+        self.assertEqual(profile["count"], 2)
+        self.assertEqual(profile["success_rate"], 0.5)
+        self.assertEqual(self.bus.side_effects, 3)
+        self.assertEqual(len(self.ledger.events), 3)
+        self.assertTrue(self.ledger.verify())
+
+    def test_an_app_cannot_observe_another_agent(self):
+        self.build()
+        with self.assertRaises(OsapError) as caught:
+            self.call(self.app_token, "observe", {
+                "subject": SUBJECT, "agent": AGENT, "success": True, "latency_ms": 10,
+            })
+        self.assertEqual(caught.exception.code, "POLICY_DENIED")
+        self.assertEqual(self.bus.side_effects, 1)  # routed: authority was fine
+        self.assertIsNone(self.profiles.profile(SUBJECT, AGENT))  # nothing poisoned
+        self.assertEqual(self.ledger.events, [])

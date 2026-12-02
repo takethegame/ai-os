@@ -31,7 +31,7 @@ impl/
     conditions.py  受限条件子集:九算符合取、≤8 条款/2 KiB、无函数无递归无算术;缺失字段=不匹配,永不 raise
     templates.py   模板只替换标量(`{{field.path}}`);未解析占位符=触发失败(终态),不静默空串
     registry.py    `TriggerRegistry`:创建=同意 fail closed + 预授权 token 绑定;firing 至多一次(trigger+event 幂等键)、每次进 OSAP 审计链(`trigger.fired`/`exhausted`);重试封顶 3 + `exhausted` 终态、连续失败 5 熔断自停、**级联深度 1**(firing 的产物事件禁止再入判定);撤销级联到 token;按主体分区
-  tests/          144 条单元测试(含 M3 组合验证 + 经 Bus 切片:test_bus_composition.py)
+  tests/          148 条单元测试(含 M3 组合验证 + 经 Bus 切片:test_bus_composition.py)
 ```
 
 ## 运行
@@ -57,7 +57,7 @@ python3 -m unittest discover -s impl/tests -t impl
 
 ## 诚实边界:进程内 seam(整体↔局部对齐注记)
 
-触发执行与记忆读写已升级为**经 OSAP 信封的能力路径**(`impl/tests/test_bus_composition.py`,M3.5/M3.6):firing 构造 `request` 信封、携带预授权 token,先过 Bus 的 §5.4 无状态绑定闸门(`subject`/`audience`/`task`),再由接收方复核有效期与同意——绑定失配在**派发前**被拒,重试循环也产生不了副作用;`cap://os/memory` 的 `remember`/`recall` 走同一闸门并记 `capability.exercised`(target = `mem://` 本地键,链可验证),过期 token 由服务侧拒绝(闸门是无状态的,有效性归接收方)。能力 URI/风险/审计契约见 `docs/capability-surface.md`;服务重启后的重签(option B)见 `impl/triggers/reissue.py`。产物访问、`profile`/`observe` 仍是进程内直接调用;策略点/AI8 的部署接线仍是 MUST、尚未在参考实现中演示。
+触发执行与记忆读写已升级为**经 OSAP 信封的能力路径**(`impl/tests/test_bus_composition.py`,M3.5/M3.6):firing 构造 `request` 信封、携带预授权 token,先过 Bus 的 §5.4 无状态绑定闸门(`subject`/`audience`/`task`),再由接收方复核有效期与同意——绑定失配在**派发前**被拒,重试循环也产生不了副作用;`cap://os/memory` 的 `remember`/`recall` 走同一闸门并记 `capability.exercised`(target = `mem://` 本地键,链可验证),过期 token 由服务侧拒绝(闸门是无状态的,有效性归接收方)。能力 URI/风险/审计契约见 `docs/capability-surface.md`;服务重启后的重签(option B)见 `impl/triggers/reissue.py`。产物 `put`/`get`、`profile`/`observe` 也走同一闸门(`observe` 只能自报,跨 Agent 投毒被拒;配额拒绝发生在服务侧);产物 `forget`/`export`(用户动作)与 `share`(egress,未实现)仍是进程内;策略点/AI8 的部署接线仍是 MUST、尚未在参考实现中演示。
 
 已知实现缺口(设计有、实现暂无):预算聚合的**周/全局**档(现有:任务 + 日);`max_in_flight` 按 token 计数(等价于按发送方,见 admission.py 粒度注记)。
 
