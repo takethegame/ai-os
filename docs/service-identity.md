@@ -38,7 +38,7 @@
 - 若回执已过期/被撤销 → 不重签,触发器终态(与 A 相同,但只在授权真的失效时);
 - 重签失败(CA 不可用)→ 保持暂停并记审计;下一次事件到来时重试,不做无 token 执行。
 
-## 5. 实现落点(小)
+## 5. 实现落点(已落地)
 
 1. `TriggerRegistry.create` 记录 `consent_receipt_id`(现在只验证不保存——重签需要它);
 2. 新增 `rebind(trigger_id, new_token_id)`(原子换绑 + 审计 `capability.attenuated`? 或专用扩展字段;不新增事件类型);
