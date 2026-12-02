@@ -24,7 +24,7 @@ from datetime import datetime, timezone
 from triggers import TriggerRegistry
 
 from osap import Bus, OsapError, capability, envelope
-from osap.audit import verify_chain
+from osap.audit import AuditLedger, verify_chain
 from osap.clock import parse_timestamp
 from osap.semantic import bag_of_words
 
@@ -203,6 +203,7 @@ class MemoryWireTests(unittest.TestCase):
             consent=ConsentGate(verifier=lambda *args: True),
             clock=FIXED,
         )
+        self.ledger = AuditLedger(trace_id="trace_memory_wire", clock=FIXED)
         self.sequence = 0
 
     def call(self, action, data):
@@ -224,11 +225,25 @@ class MemoryWireTests(unittest.TestCase):
         # The service side owns the stateful checks (§5).
         self.authority.check_validity(self.token, now=parse_timestamp(message["ts"]))
         if action == "remember":
-            return self.memory.remember(
+            record = self.memory.remember(
                 data["subject"], data["scope"], data["content"],
                 agent=AGENT, consent_receipt_id=data.get("consent_receipt_id"),
             )
-        return self.memory.recall(data["subject"], data["query"])
+            target = record["id"]
+        else:
+            found = self.memory.recall(data["subject"], data["query"])
+            target = f"mem://{data['subject']}"
+            record = found
+        # capability-surface §0: capability.exercised + the local key in
+        # target; detail in extensions, never the query text.
+        self.ledger.append({
+            "actor": AGENT,
+            "action": "capability.exercised",
+            "target": target,
+            "decision": "allow",
+            "extensions": {"capability": "cap://os/memory", "operation": action},
+        })
+        return record
 
     def test_remember_and_recall_ride_the_bus(self):
         self.build()
@@ -240,6 +255,11 @@ class MemoryWireTests(unittest.TestCase):
         found = self.call("recall", {"subject": SUBJECT, "query": "morning meetings"})
         self.assertEqual([item["content"] for item in found], ["prefers morning meetings"])
         self.assertEqual(self.bus.side_effects, 2)
+        events = self.ledger.events
+        self.assertEqual([e["action"] for e in events], ["capability.exercised"] * 2)
+        self.assertEqual(events[0]["target"], record["id"])
+        self.assertEqual(events[1]["target"], f"mem://{SUBJECT}")
+        self.assertTrue(self.ledger.verify())
 
     def test_the_bus_gate_is_stateless_and_the_service_owns_validity(self):
         self.build(token_overrides={"exp": 1796040000})  # expires at TS
