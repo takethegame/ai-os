@@ -27,7 +27,7 @@
 
 说明:
 
-- **内置服务的 audience**:用 OSAP §4.4 的保留命名空间 `agent://system/<service>#<instance>`;第三方 App MUST NOT 注册(参考实现 `identity.is_reserved`,C1-02)。`cap://os/...`、`event://os/...` 同属保留命名空间——本文件的能力面不需要 OSAP 新增保留规则。
+- **内置服务的 audience**:用 OSAP §4.4 的保留命名空间 `agent://system/<service>#<instance>`;第三方 App MUST NOT 注册(参考实现 `identity.is_reserved`,C1-02)。`cap://os/...` 不是系统所有权,而是**注册表管理的核心域接口名**(OSAP §4.4/§14.2、`namespace-governance.md`):第三方 MAY 在签名清单中声明实现,由注册表绑定;名称不属于实现者。这正是记忆“存储多元”的模型——多个 provider 提供同一 `cap://os/memory/...` 接口,绑定谁由部署策略决定。
 - **用户直接动作不经能力路径**:用户在 Shell 里 `forget`/`reset`/`export` 是主体的动作,不是 Agent 的调用——经 OSAP ConsentFlow 的用户侧原语,不签发给 Agent 的能力。Agent 代用户发起时必须持有对应用户授权。
 - **触发器执行不单列风险**:firing 的风险 = 它携带的预授权 token 的动作风险;registry 不放大它。
 - **画像读排序**:`profile` 参与发现排序时 MUST 可解释、可整体关闭、可清除(ADR-0004);关闭后退回纯结构化排序。
