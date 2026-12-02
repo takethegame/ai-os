@@ -21,7 +21,7 @@ import unittest
 from datetime import datetime, timezone
 
 # importing the triggers package first puts the OSAP host on sys.path
-from triggers import TriggerRegistry
+from triggers import TriggerRegistry, reissue_for_restart
 
 from osap import Bus, OsapError, capability, envelope
 from osap.audit import AuditLedger, verify_chain
@@ -271,3 +271,105 @@ class MemoryWireTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "CAPABILITY_REVOKED")
         self.assertEqual(self.bus.side_effects, 1)  # the Bus routed it (binding was fine)
         self.assertEqual(self.memory.export(SUBJECT), [])  # the service refused before the write
+
+
+RESTARTED = "agent://system/calendar#2"
+
+
+class ReissueTests(unittest.TestCase):
+    """Option B: the pre-authorization survives a restart; the token does not.
+
+    A fresh instance means a fresh audience, so the CA re-issues the
+    token from the same receipt and caps, and the registry swaps the
+    reference. The old cap is revoked; the new token hangs off the old
+    parent, so the cascade never reaches it.
+    """
+
+    def build(self, *, verify_receipt=None):
+        self.token = token()
+        self.authority = capability.CapabilityAuthority(clock=FIXED)
+        self.authority.issue(self.token)
+        self.registry = TriggerRegistry(consent_verifier=lambda *args: True, clock=FIXED)
+        self.record = self.registry.create(
+            definition(), token_id=self.token["cap_id"], consent_receipt_id="cr_1"
+        )
+        self.sign = lambda child: {
+            "alg": "EdDSA", "kid": "user-key-1", "sig": f"reissued:{child['cap_id']}"
+        }
+        self.verify_receipt = verify_receipt
+        return self.registry, self.authority
+
+    def reissue(self):
+        return reissue_for_restart(
+            self.registry,
+            self.authority,
+            audience=RESTARTED,
+            sign=self.sign,
+            verify_receipt=self.verify_receipt,
+            now=FIXED(),
+            cap_id_factory=lambda: "cap_trigger_0002",
+        )
+
+    def test_the_trigger_now_fires_with_the_reissued_token(self):
+        self.build()
+        reissued = self.reissue()
+        self.assertEqual(len(reissued), 1)
+        self.assertEqual(reissued[0]["old_cap_id"], self.token["cap_id"])
+        self.assertEqual(reissued[0]["new_cap_id"], "cap_trigger_0002")
+
+        # The old cap is revoked; the new one verifies and binds.
+        with self.assertRaises(OsapError) as caught:
+            self.authority.check_validity(self.token, now=FIXED())
+        self.assertEqual(caught.exception.code, "CAPABILITY_REVOKED")
+        new = self.authority.issued["cap_trigger_0002"]
+        self.authority.check_validity(new, now=FIXED())
+        self.authority.check_binding(
+            new, {"from": AGENT, "task": {"id": TASK_ID}}, audience=RESTARTED
+        )
+
+        calls = []
+        result = self.registry.handle_event(
+            EVENT, execute=lambda token_id, action, attempt: calls.append(token_id)
+        )
+        self.assertEqual(result["fired"][0]["status"], "fired")
+        self.assertEqual(calls, ["cap_trigger_0002"])
+
+        ledger = self.registry._ledger_for(self.record["trigger_id"])
+        self.assertTrue(verify_chain({"trace_id": self.record["trigger_id"], "events": ledger.events}))
+        actions = [event["action"] for event in ledger.events]
+        self.assertEqual(actions, ["capability.exercised", "trigger.fired"])
+        swap = ledger.events[0]
+        self.assertEqual(swap["extensions"]["reissued_from"], self.token["cap_id"])
+        self.assertEqual(swap["extensions"]["reissued_to"], "cap_trigger_0002")
+        self.assertEqual(swap["extensions"]["operation"], "reissue")
+
+    def test_reissue_never_extends_the_authorization_window(self):
+        self.build()
+        old_exp = self.token["exp"]
+        self.reissue()
+        self.assertEqual(self.authority.issued["cap_trigger_0002"]["exp"], old_exp)
+
+    def test_an_already_bound_audience_is_left_alone(self):
+        self.build()
+        self.token["audience"] = RESTARTED  # hypothetical: same instance
+        self.authority = capability.CapabilityAuthority(clock=FIXED)
+        self.authority.issue(self.token)
+        self.registry.rebind(self.record["trigger_id"], self.token["cap_id"])
+        self.assertEqual(self.reissue(), [])
+        self.assertFalse(self.authority.is_revoked(self.token))
+
+    def test_a_lapsed_receipt_retires_the_trigger(self):
+        self.build(verify_receipt=lambda receipt_id, record: False)
+        self.assertEqual(self.reissue(), [])
+        self.assertEqual(self.registry.view(SUBJECT)[0]["status"], "exhausted")
+        ledger = self.registry._ledger_for(self.record["trigger_id"])
+        self.assertEqual(ledger.events[-1]["reason"], "consent_lapsed")
+
+    def test_rebind_is_idempotent(self):
+        self.build()
+        first = self.registry.rebind(self.record["trigger_id"], "cap_new")
+        second = self.registry.rebind(self.record["trigger_id"], "cap_new")
+        self.assertEqual(first["token_id"], "cap_new")
+        self.assertEqual(second["token_id"], "cap_new")
+        ledger = self.registry._ledger_for(self.record["trigger_id"])
+        self.assertEqual(len(ledger.events), 1)  # one swap, one audit entry

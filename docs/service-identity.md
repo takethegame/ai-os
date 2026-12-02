@@ -1,6 +1,6 @@
 # 服务身份与长寿命授权(实例绑定 token 的运营边界)
 
-> 状态:设计提案(2026-11-30),**需维护者裁定**。触发自 `capability-surface.md` 的开放问题 3:能力 token 的 `audience` 是含不可预测实例 id 的 Agent 名,而触发器是长寿命自动化——服务重启后旧 token 失效。
+> 状态:**已裁定并实现**(2026-11-30):采用 B(重启后按同一回执/封顶重签),审计用 `capability.exercised` + `extensions.reissued_from`,先做单活跃实例。实现:`impl/triggers/reissue.py` + `TriggerRegistry.rebind/retire`;测试 `test_bus_composition.py` 的 `ReissueTests`。触发自 `capability-surface.md` 的开放问题 3:能力 token 的 `audience` 是含不可预测实例 id 的 Agent 名,而触发器是长寿命自动化——服务重启后旧 token 失效。
 > 关联:OSAP `standard.md` §4.2(命名)、§4.3(公钥绑定)、§4.5(轮换)、§5.4(绑定校验)、C1-05(轮换策略);本仓库 `triggers.md`(预授权)、`capability-surface.md`(能力面)。
 
 ## 1. 问题
@@ -48,8 +48,15 @@
 
 多实例下"重签给哪个实例"取决于 OSAP 的多实例 Bus 提案(0.2 设计)。在它落地前,B 的默认是**单活跃实例**:服务重启 = 新实例,重签;多实例路由不在本提案范围。
 
-## 7. 需要维护者裁定
+## 7. 裁定(2026-11-30)
 
-1. 采用 B 作为默认策略?(A 作为无 CA 的降级)
-2. 重签的审计承载:`capability.exercised` + `extensions.reissued_from`,还是等 OSAP 的 token 生命周期事件?(倾向前者——零 wire)
-3. 多实例是否等 OSAP 提案,还是本仓库先做单活跃实例的 B?
+1. **采用 B** 作为默认策略;A 保留为无 CA 部署的降级(触发器在重启后终态,需重新同意);
+2. 重签审计用 **`capability.exercised` + `extensions.reissued_from`/`reissued_to`**——零 wire,不新增事件类型;
+3. **先做单活跃实例的 B**;多实例路由等 OSAP 多实例提案(§6)。
+
+实现落点已落地:
+
+- `TriggerRegistry.create` 保存 `consent_receipt_id`(回执引用);
+- `TriggerRegistry.rebind(trigger_id, new_token_id)` 原子换绑 + 审计;同 token 幂等,不重复记账;
+- `TriggerRegistry.retire(trigger_id, reason)` 终态化(回执失效/父已撤销/token 过期);
+- `reissue_for_restart(registry, authority, audience=…, sign=…)` 在 CA 侧编排:逐触发器克隆旧 token → 换 audience/实例、**不延长 `exp`**、保留父链 → 撤销旧 cap → 签发新 cap → 换绑。新 token 挂在**旧 token 的父**上,所以撤销级联不会击中替代者。

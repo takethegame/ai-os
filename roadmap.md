@@ -28,6 +28,7 @@
 - **M3 栈组合(✅ 2026-11-30)**:`impl/tests/test_composition.py` 五层闭环——同意(Shell 渲染→人允许→PCS 回执)→ 调度步进(记账进 OSAP 审计链)→ 产物(obj://)→ 分页沉淀(suspend → episode 记忆,首次同意)→ resume 完成 → recall 找回;预算 = 链重放一致;**擦除后数据消亡、授权链幸存**;组合下各层纪律仍成立(同意门/无暗门选项/主体分区);
 - **M3.5 经 Bus 的组合切片(✅ 2026-11-30)**:`impl/tests/test_bus_composition.py`——触发器 firing 构造 OSAP `request`(auth = 预授权 token)→ Bus §5.4 绑定闸门(OSAP 侧新增 `auth_checker` 钩子,`subject`/`audience`/`task` 失配在派发前拒绝)→ 接收方复核有效期;三例:正常上链(firing + 审计链验证)、绑定失配**零副作用**(重试也不产生)、`max_uses` 经 wire 封顶。产物与 `profile`/`observe` 仍为进程内调用(诚实注记);
 - **M3.6 记忆能力上 wire(✅ 2026-11-30)**:`cap://os/memory` 的 `remember`/`recall` 走同一 Bus 闸门(能力面契约见 [`docs/capability-surface.md`](docs/capability-surface.md));两例:读写全链、**过期 token 由服务侧拒绝**(闸门无状态、有效性归接收方,§5 执行点二分);
+- **M3.7 重启重签(✅ 2026-11-30,option B)**:[`docs/service-identity.md`](docs/service-identity.md) 裁定并实现——预授权 = 回执 + 封顶形态;`reissue_for_restart`(CA 侧)为新实例克隆/重签(不延长 `exp`、保留父链,撤销级联不击中替代者),`TriggerRegistry.rebind/retire` 原子换绑/终态化 + `capability.exercised` 审计;5 条测试(含回执失效、幂等、窗口不延长);
 - **M4 生态层(✅ 2026-11-30)**:[`docs/shell-spec.md`](docs/shell-spec.md)(四条呈现承诺 → V1–V5 可机检契约,第三方 Shell 同等有效)+ [`docs/distribution.md`](docs/distribution.md)(渠道多元、迁移自由、渠道不得有协议外特权);均由参考实现反哺,OSAP 零 wire 变更。
 
 ## 刻意延后

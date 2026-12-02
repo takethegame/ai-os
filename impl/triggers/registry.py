@@ -278,6 +278,54 @@ class TriggerRegistry:
         return {"trigger_id": trigger_id, "status": "exhausted",
                 "reason": "retries_exhausted", "error": str(last_error)}
 
+    # --- lifecycle (docs/service-identity.md option B) -------------------------------
+
+    def active(self) -> list[dict]:
+        """Every active trigger (the OS orchestrator's restart sweep)."""
+
+        return [dict(record) for record in self._triggers.values() if record["status"] == "active"]
+
+    def rebind(self, trigger_id: str, new_token_id: str, *, reason: str = "reissued") -> dict:
+        """Point a trigger at its re-issued token (atomic swap + audit).
+
+        Re-issuance itself is the CA's act (revoke the old cap, mint the
+        new one); the registry only swaps the projection and records it.
+        The pre-authorization — the receipt + the capped form — did not
+        change, so the trigger keeps its identity, uses and expiry.
+        """
+
+        record = self._triggers.get(trigger_id)
+        if record is None:
+            raise OsapError("TRIGGER_NOT_FOUND", f"unknown trigger: {trigger_id!r}")
+        if not isinstance(new_token_id, str) or not new_token_id:
+            raise OsapError("SCHEMA_INVALID", "the re-issued token_id is required")
+        old_token_id = record["token_id"]
+        if old_token_id == new_token_id:
+            return dict(record)  # idempotent: no second audit entry
+        record["token_id"] = new_token_id
+        self._audit(
+            record, "capability.exercised", f"reissue:{new_token_id}",
+            decision="allow",
+            extensions={
+                "capability": "cap://os/triggers",
+                "operation": "reissue",
+                "reissued_from": old_token_id,
+                "reissued_to": new_token_id,
+                "reason": reason,
+            },
+        )
+        return dict(record)
+
+    def retire(self, trigger_id: str, *, reason: str) -> dict:
+        """Terminal state for a trigger whose authorization lapsed at restart."""
+
+        record = self._triggers.get(trigger_id)
+        if record is None:
+            raise OsapError("TRIGGER_NOT_FOUND", f"unknown trigger: {trigger_id!r}")
+        record["status"] = "exhausted"
+        self._exhausted(record, f"retire:{trigger_id}", reason)
+        return dict(record)
+
     # --- audit (the OSAP chain; counts only) ----------------------------------------
 
     def _ledger_for(self, trigger_id: str) -> AuditLedger:
@@ -286,12 +334,13 @@ class TriggerRegistry:
         return self._ledgers[trigger_id]
 
     def _audit(self, record: dict, action: str, event_id: str, *, attempt: int | None = None,
-               reason: str | None = None) -> dict:
+               reason: str | None = None, decision: str | None = None,
+               extensions: dict | None = None) -> dict:
         event = {
             "actor": "agent://system/triggers#0",
             "action": action,
             "target": record["trigger_id"],
-            "decision": "allow" if action == "trigger.fired" else "deny",
+            "decision": decision or ("allow" if action == "trigger.fired" else "deny"),
             "trigger_id": record["trigger_id"],
             "event_id": event_id,
         }
@@ -299,6 +348,8 @@ class TriggerRegistry:
             event["attempt"] = attempt
         if reason is not None:
             event["reason"] = reason
+        if extensions is not None:
+            event["extensions"] = extensions
         return self._ledger_for(record["trigger_id"]).append(event)
 
     def _exhausted(self, record: dict, event_id: str, reason: str) -> dict:

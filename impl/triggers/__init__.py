@@ -12,6 +12,7 @@ partitioned user assets.
 
 from .conditions import OPERATORS, evaluate, validate_condition
 from .registry import TriggerRegistry
+from .reissue import reissue_for_restart
 from .templates import fill, placeholders
 
-__all__ = ["OPERATORS", "TriggerRegistry", "evaluate", "fill", "placeholders", "validate_condition"]
+__all__ = ["OPERATORS", "TriggerRegistry", "evaluate", "fill", "placeholders", "reissue_for_restart", "validate_condition"]
