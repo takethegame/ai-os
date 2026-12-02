@@ -57,6 +57,7 @@ class CreationTests(unittest.TestCase):
         record = r.create(definition(), token_id="cap_1", consent_receipt_id="cr_1")
         self.assertTrue(record["trigger_id"].startswith(f"trigger://{SUBJECT}/t_"))
         self.assertEqual(record["token_id"], "cap_1")
+        self.assertEqual(record["consent_receipt_id"], "cr_1")
         self.assertEqual(record["status"], "active")
 
     def test_definition_shape_is_validated(self):

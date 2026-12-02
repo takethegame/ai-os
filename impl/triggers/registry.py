@@ -143,6 +143,10 @@ class TriggerRegistry:
                 "ttl": ttl,
             },
             "token_id": token_id,
+            # Kept for re-verification and restart-time re-issuance: the
+            # pre-authorization is the receipt + the minted form, not the
+            # process-bound token (docs/service-identity.md).
+            "consent_receipt_id": consent_receipt_id,
             "status": "active",
             "failures": 0,
             "uses_left": limits.get("max_uses"),
