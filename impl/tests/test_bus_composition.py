@@ -167,7 +167,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-MEMORY_AGENT = "agent://os.memory/service#1"
+MEMORY_AGENT = "agent://system/memory#1"
 
 
 class MemoryWireTests(unittest.TestCase):

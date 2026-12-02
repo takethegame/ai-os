@@ -133,3 +133,6 @@ manifest+签名     →  4. Shell(同意 UI、任务面板、通知中心)
 | 记忆被投毒 | 记忆写入经同意 + 来源标注;读路径带溯源;遗忘有 tombstone |
 | Shell 被绕过 | L3+ 的同意回执是 OSAP 层强制,Shell 只是呈现——协议层不信任 UI |
 | 分发渠道投毒 | manifest 签名 + provenance(OSAP 既有);更新与撤销走 RFS 语义 |
+| 服务身份冒充(`agent://system/...` / `cap://os/...`) | OSAP §4.4 保留命名空间 + 注册拒绝(§4.3 公钥绑定,C1-02);能力 token 的 `audience` 再绑一次,冒名者收不到调用 |
+| 跨服务重放能力 token | token 的 `audience` 单值 + Bus §5.4 派发前校验(C3-01);一个服务的 token 在另一个服务处无效 |
+| 审计泄露记忆内容 | `capability.exercised` 只记 `target`(本地键)与 `extensions` 的操作名;查询文本/内容不入链(实现有测试) |
