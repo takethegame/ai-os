@@ -1,8 +1,8 @@
 # 分发设计 — 生态层(M4)
 
-> 状态:**设计提案**(由参考实现 `impl/distribution/` 反哺)。
-> 关联:`architecture.md` §2.4(试金石)、ADR-0004(渠道多元)、`impl/distribution/channel.py`、OSAP §6.1(manifest 格式与签名)、§6(注册表联邦)。
-> 更新时间:2026-11-30
+> 状态:**设计 + 参考实现**(渠道 `channel.py` + 安装器 `installer.py`)。
+> 关联:`architecture.md` §2.4(试金石)、ADR-0004(渠道多元)、`impl/distribution/`、OSAP §6.1(manifest 格式与签名)、§6(注册表联邦)。
+> 更新时间:2026-12-03
 
 ---
 
@@ -33,6 +33,20 @@
 - `export()` = 完整目录 + journal,分离副本——这是**防锁定的硬担保**(与记忆的 export、产物的 erase 同款纪律);
 - 导入是另一个渠道的 `publish`(重放验证签名)——签名与渠道无关,迁移不需要厂商配合。
 
+### 2.4 安装、更新与卸载(客户端侧)
+
+渠道回答“发布了什么”,安装器回答“这台设备上装了什么”——两者刻意分开:渠道是多元的、没有协议外特权,安装时由客户端重新检查要信任的东西。
+
+- **安装时重新验签**:manifest 再走一次 schema + 签名校验;渠道的 publish 校验保护渠道,不保护设备(§4:渠道被攻陷只能 DoS);
+- **app 身份匹配**:渠道返回的 manifest 的 `app` 必须等于用户请求的 app;
+- **用户动作**:install/update/uninstall 是 L3 用户动作,只接受 PCS 同意回执(动作覆盖、资源含 `app://<bundle-id>`、audience = 服务、未过期、次数未耗尽);能力 token 没有入口;
+- **更新单调**:渠道已拒绝发布降级,安装器即使被恶意渠道喂旧版也拒绝(`<=` 已装版本即 `POLICY_DENIED`);
+- **卸载**只移除安装状态;用户数据清理是另一条权利路径(产物 `erase`、记忆 `forget`);
+- **审计零 wire**:`capability.exercised`,`target` = `app://<bundle-id>`,`extensions.operation`/`version`;
+- 安装后的 manifest 暴露给 RFS 索引——发现是注册表的职责,不是渠道或安装器的。
+
+实现:`impl/distribution/installer.py` 的 `Installer`;测试 `impl/tests/test_installer.py`(15 条)。
+
 ## 3. 与 OSAP 的接口
 
 | 渠道动作 | OSAP 语义 |
@@ -56,12 +70,12 @@
 ## 5. 开放问题
 
 1. 评分/口碑:渠道内的评分 vs 本地 L3 画像 vs 联邦 reputation——倾向本地画像优先(ADR-0004:不给渠道评分特权);
-2. 自动更新的策略面(静默更新 L0/L1、交互更新 L2+——与同意分级对齐);
+2. 自动更新的策略面(静默更新 L0/L1、交互更新 L2+——与同意分级对齐);参考安装器目前是保守默认:**每次** install/update 都要用户回执,自动更新策略仍待裁定;
 3. 付费/分成:协议不管;渠道自由竞争(这是渠道多元的经济理由之一);
 4. 企业渠道(私有目录)与公共渠道的信任叠加。
 
 ## 6. 前置条件
 
 1. 本设计经维护者评审(§2.1 的 fail closed 与 §2.3 的迁移担保是关键决策点);
-2. 渠道一致性检查(验签/单调/导出)已有参考实现覆盖(impl/tests/test_distribution.py);
+2. 渠道一致性检查(验签/单调/导出)已有参考实现覆盖(impl/tests/test_distribution.py);安装器的客户端复检/回执/单调/卸载由 `impl/tests/test_installer.py` 覆盖;
 3. OSAP 侧无需 wire 变更。

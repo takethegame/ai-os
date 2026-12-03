@@ -37,6 +37,7 @@
 
 - 已 wire:`cap://os/triggers`(firing 经 Bus)、`cap://os/memory` 的 `remember`/`recall`/`profile`/`observe`、`cap://os/artifacts` 的 `put`/`get`、`cap://os/inference/route`(记账经 `inference.metered` 审计链)——见 `impl/tests/test_bus_composition.py`;服务侧复核有效期与主体归属(`observe` 只能自报,跨 Agent 投毒被拒);
 - 用户权利:产物 `forget`/`erase`/`export` 经 ConsentFlow 的 PCS 回执门(`impl/artifacts/rights.py`),不是 Agent 能力——见 `impl/tests/test_artifact_rights.py`;
+- 分发:`cap://os/distribution` 的 install/update/uninstall 由 `impl/distribution/installer.py` 实现——安装时重新验签、app 身份匹配、更新单调,每次都是 L3 用户回执;审计 `capability.exercised` → `app://…`——见 `impl/tests/test_installer.py`;
 - 未实现:`cap://os/artifacts/share`(L3 egress)——wire 化随该能力的正式化推进;
 - **能力面是契约不是实现**:第三方记忆提供者、第三方产物后端、第三方 Shell 走同一组能力 URI 与同一组审计动作;这正是 ADR-0004 的"参考实现零特权"。
 

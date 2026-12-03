@@ -1,7 +1,7 @@
 # AI OS — 能力栈设计与协议接口
 
 > **一句话**:为 AI 操作系统设计完整能力栈与各层协议接口;跨 App Agent 的信任、授权与协作层由姊妹项目 [OSAP](https://github.com/takethegame/open-system-agent-protocol)(Open System Agent Protocol)承担,本仓库设计其上的其余各层。
-> **状态**:设计 + 参考实现并行——六层全部落地(M2 五片 + M3 组合验证 + 触发器实现,160 条单元测试);各层完整提案与 ADR 待维护者评审;文档先行、评审后实现的模式不变。
+> **状态**:设计 + 参考实现并行——六层全部落地(M2 五片 + M3 组合验证 + 触发器实现,175 条单元测试);各层完整提案与 ADR 待维护者评审;文档先行、评审后实现的模式不变。
 > **语言**:中文为主;后续随文档成熟补充 `*.en.md` 平行翻译(与 OSAP 同规)。
 > 许可:Apache-2.0;提交须 DCO 1.1 签署(`git commit -s`)。
 
@@ -21,7 +21,7 @@
 |---|---|---|
 | [`docs/architecture.md`](docs/architecture.md) | AI OS 能力栈总设计:传统 OS → AI OS 映射、四个深层判断(含协议方 vs 内容方试金石)、与 OSAP 的关系 | 基线 |
 | [`docs/inference-scheduling.md`](docs/inference-scheduling.md) | 推理调度(完整提案,M1 ✅):模型路由、token 预算、**并发控制模型**、基线能力契约、抢占与恢复 | 待评审(依赖的 OSAP 修订 B 已上游化) |
-| [`impl/`](impl/README.md) | L1 调度器 + L2 记忆基底/L3 画像 + 产物存储引擎(含用户权利回执门)+ Shell + 分发渠道 + **触发器注册表**(受限条件求值/模板只替换/重试封顶/熔断/级联截断/记账进 OSAP 链;重启重签);160 条单元测试 | M2 ✅ + M3 ✅ + M3.5–M3.9 ✅ |
+| [`impl/`](impl/README.md) | L1 调度器 + L2 记忆基底/L3 画像 + 产物存储引擎(含用户权利回执门)+ Shell + 分发渠道/安装器 + **触发器注册表**(受限条件求值/模板只替换/重试封顶/熔断/级联截断/记账进 OSAP 链;重启重签);175 条单元测试 | M2 ✅ + M3 ✅ + M3.5–M3.9 ✅ + M4.1 ✅ |
 | [`docs/memory-subsystem.md`](docs/memory-subsystem.md) | 记忆四层模型(完整提案):四层裁定 + 已实现要点 + **DPIA**(§6:数据清单/推断风险/用户权利) | 待评审 |
 | [`docs/triggers.md`](docs/triggers.md) | 触发器/自动化(完整提案):预授权 = 签发时封顶的能力 token、条件是数据的受限合取、只替换不求值的模板、失效收敛(重试封顶/熔断/级联截断) | 待评审 |
 | [`docs/capability-surface.md`](docs/capability-surface.md) | OS 服务的能力面契约:每层暴露成哪个 `cap://os/...` 能力、风险等级、资源、同意、审计 target——零 wire 变更的唯一边界 | 设计契约 |

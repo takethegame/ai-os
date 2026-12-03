@@ -32,6 +32,7 @@
 - **M3.8 产物与画像上 wire(✅ 2026-11-30)**:`cap://os/artifacts` 的 `put`/`get`(内容寻址往返;配额拒绝在服务侧,Bus 照常路由)与 `cap://os/memory` 的 `profile`/`observe`(只能自报——跨 Agent 投毒经 wire 被拒;画像读主体分区);4 条测试;
 - **M3.9 产物用户权利(✅ 2026-11-30)**:`forget`/`erase`/`export` 是主体权利,经 ConsentFlow 的 PCS 回执门(`impl/artifacts/rights.py` 的 `ArtifactRights`),不是 Agent 能力;回执绑定主体/动作/资源/服务,并校验过期与次数;审计 `capability.exercised`;顺带修共享 blob 下分区记录被覆盖的 bug(记录按 `(subject, uri)` 键);12 条新测试;
 - **M4 生态层(✅ 2026-11-30)**:[`docs/shell-spec.md`](docs/shell-spec.md)(四条呈现承诺 → V1–V5 可机检契约,第三方 Shell 同等有效)+ [`docs/distribution.md`](docs/distribution.md)(渠道多元、迁移自由、渠道不得有协议外特权);均由参考实现反哺,OSAP 零 wire 变更。
+- **M4.1 分发安装/更新(✅ 2026-12-03)**:`impl/distribution/installer.py` 的 `Installer`——渠道回答“发布了什么”、安装器回答“设备上装了什么”;安装时重新验签 + app 身份匹配 + 更新单调(恶意渠道喂旧版也拒);install/update/uninstall 是 L3 用户动作,只接受 PCS 回执(动作/资源/服务/过期/次数);审计 `capability.exercised` → `app://…`;15 条测试;
 
 ## 刻意延后
 

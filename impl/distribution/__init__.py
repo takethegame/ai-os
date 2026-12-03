@@ -9,5 +9,6 @@ full-catalog export so no user is ever locked in.
 """
 
 from .channel import Channel, _version_key
+from .installer import Installer
 
-__all__ = ["Channel"]
+__all__ = ["Channel", "Installer"]
