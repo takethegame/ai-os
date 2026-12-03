@@ -29,23 +29,26 @@
 
 - **内置服务的 audience**:用 OSAP §4.4 的保留命名空间 `agent://system/<service>#<instance>`;第三方 App MUST NOT 注册(参考实现 `identity.is_reserved`,C1-02)。`cap://os/...` 不是系统所有权,而是**注册表管理的核心域接口名**(OSAP §4.4/§14.2、`namespace-governance.md`):第三方 MAY 在签名清单中声明实现,由注册表绑定;名称不属于实现者。这正是记忆“存储多元”的模型——多个 provider 提供同一 `cap://os/memory/...` 接口,绑定谁由注册表的 `selector` seam 决定(参考实现默认 first-match 仅为占位;生产 MUST 可解释、可覆盖)。
 - **用户直接动作不经能力路径**:用户在 Shell 里 `forget`/`reset`/`export` 是主体的动作,不是 Agent 的调用——经 OSAP ConsentFlow 的用户侧原语,不签发给 Agent 的能力。Agent 代用户发起时必须持有对应用户授权。
+- **用户权利有实现落点**:`impl/artifacts/rights.py` 的 `ArtifactRights` 只接受 PCS 签名的同意回执(`user` = 主体、`decision` = grant、`actions` 覆盖操作、`resources` 含 `artifacts:<subject>`、`audience` = 服务),并校验 `constraints.expires_at` 与 `max_uses`;没有能力 token 的入口。
 - **触发器执行不单列风险**:firing 的风险 = 它携带的预授权 token 的动作风险;registry 不放大它。
 - **画像读排序**:`profile` 参与发现排序时 MUST 可解释、可整体关闭、可清除(ADR-0004);关闭后退回纯结构化排序。
 
 ## 2. 与参考实现的关系
 
 - 已 wire:`cap://os/triggers`(firing 经 Bus)、`cap://os/memory` 的 `remember`/`recall`/`profile`/`observe`、`cap://os/artifacts` 的 `put`/`get`、`cap://os/inference/route`(记账经 `inference.metered` 审计链)——见 `impl/tests/test_bus_composition.py`;服务侧复核有效期与主体归属(`observe` 只能自报,跨 Agent 投毒被拒);
-- 进程内:`cap://os/artifacts` 的 `forget`/`export`(用户动作)与 `share`(L3 egress,未实现)——wire 化随该能力的正式化推进;
+- 用户权利:产物 `forget`/`erase`/`export` 经 ConsentFlow 的 PCS 回执门(`impl/artifacts/rights.py`),不是 Agent 能力——见 `impl/tests/test_artifact_rights.py`;
+- 未实现:`cap://os/artifacts/share`(L3 egress)——wire 化随该能力的正式化推进;
 - **能力面是契约不是实现**:第三方记忆提供者、第三方产物后端、第三方 Shell 走同一组能力 URI 与同一组审计动作;这正是 ADR-0004 的"参考实现零特权"。
 
 ## 3. 已解决与开放问题
 
 已解决:
 
-1. ~~`cap://os/*` 是否需要在 OSAP 侧注册为保留命名空间~~ → **已存在**:OSAP §4.4 保留 `cap://os/...`、`ctx://os/...`、`event://os/...`、`agent://system/...`;第三方注册被拒(C1-02 的 `agent://system/` 路径;`is_reserved` 同时覆盖四者);
+1. ~~`cap://os/*` 是否需要在 OSAP 侧注册为保留命名空间~~ → **已裁定(offer/bind)**:OSAP §4.4 的四类前缀按性质分两种规则——`agent://system/`、`ctx://os/`、`event://os/` 系统专用(`identity.is_reserved` 覆盖,第三方注册/发布被拒);`cap://os/...` 是注册表管理的核心域接口名,第三方 MAY offer、注册表 bind(见 OSAP `namespace-governance.md`);
 2. ~~内置服务的命名与公钥轮换~~ → audience 用 `agent://system/<service>#<instance>`;公钥绑定 OS 密钥库,轮换按 §4.5(宽限期策略是 C1-05 的部署决策)。
 
 开放:
 
 3. ~~实例绑定的 token 与长寿命自动化的矛盾~~ → **已裁定(option B,见 [`service-identity.md`](service-identity.md))**:预授权 = 回执 + 封顶形态,服务重启时 CA 按同一形态为新实例重签,registry 原子换绑;token 不延长 `exp`。单活跃实例先行,多实例等 OSAP 提案;
-4. 跨设备时能力 URI 是否携带设备段(依赖 OSAP 跨设备提案)。
+4. 跨设备时能力 URI 是否携带设备段(依赖 OSAP 跨设备提案);
+5. ~~产物 `forget`/`export` 是用户动作还是 Agent 能力~~ → **用户权利**:经 ConsentFlow 回执门(`ArtifactRights`),不签发给 Agent 的能力;参考实现 + 测试已落地。

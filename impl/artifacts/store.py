@@ -93,7 +93,10 @@ class ArtifactStore:
         self.backend = backend or MemoryBackend()
         self._clock = clock or _now
         self._quota = quota_bytes
-        self._records: dict[str, dict] = {}          # uri -> record (per first owner; partitioned)
+        # (subject, uri) -> the subject's partition record. Keyed by subject
+        # as well as uri because identical bytes are deduplicated across
+        # subjects: a shared blob must still have one record per holder.
+        self._records: dict[tuple, dict] = {}
         self._versions: dict[tuple, list[dict]] = {} # (subject, name) -> [records]
         self._subject_bytes: dict[str, int] = {}
         self._digest_refs: dict[str, set] = {}       # digest -> subjects holding it
@@ -135,7 +138,7 @@ class ArtifactStore:
             "tombstone": False,
         }
         history.append(dict(record))
-        self._records[uri] = record
+        self._records[(subject, uri)] = record
         return dict(record)
 
     def _check_quota(self, subject: str, incoming: int) -> None:
@@ -155,7 +158,7 @@ class ArtifactStore:
     def get(self, subject: str, uri: str) -> bytes:
         """Read through the LRU cache; subject-partitioned and tombstone-aware."""
 
-        record = self._records.get(uri)
+        record = self._records.get((subject, uri))
         if record is None or record["subject"] != subject:
             raise OsapError(
                 "POLICY_DENIED",
@@ -199,16 +202,36 @@ class ArtifactStore:
         """Tombstone every version of a name; blobs are kept while refs may exist."""
 
         history = self._versions.get((subject, name), [])
+        moment = _stamp(self._clock())
         forgotten = 0
+        touched = set()
         for record in history:
-            if not record["tombstone"]:
-                record["tombstone"] = True
-                record["forgotten_at"] = _stamp(self._clock())
-                # the partition record must agree with the version chain
-                self._records[record["uri"]]["tombstone"] = True
-                self._records[record["uri"]]["forgotten_at"] = record["forgotten_at"]
-                self._cache.pop(record["uri"], None)
-                forgotten += 1
+            if record["tombstone"]:
+                continue
+            record["tombstone"] = True
+            record["forgotten_at"] = moment
+            touched.add(record["uri"])
+            forgotten += 1
+        # Another name of the SAME subject may reference the same
+        # content-addressed object; the partition record stays live while any
+        # live version does, and only then is the object forgotten.
+        for uri in touched:
+            live = any(
+                not other["tombstone"] and other["uri"] == uri
+                for (owner, _name), records in self._versions.items()
+                if owner == subject
+                for other in records
+            )
+            partition = self._records.get((subject, uri))
+            if partition is None:
+                continue
+            if live:
+                partition["tombstone"] = False
+                partition.pop("forgotten_at", None)
+            else:
+                partition["tombstone"] = True
+                partition["forgotten_at"] = moment
+                self._cache.pop(uri, None)
         return forgotten
 
     def erase(self, subject: str) -> int:
@@ -219,16 +242,17 @@ class ArtifactStore:
         """
 
         erased = 0
-        for uri, record in list(self._records.items()):
+        for key, record in list(self._records.items()):
             if record["subject"] != subject:
                 continue
+            uri = record["uri"]
             digest = record["digest"]
             refs = self._digest_refs.get(digest, set())
             refs.discard(subject)
             if not refs:
                 self.backend.delete(f"sha256:{digest}")
                 del self._digest_refs[digest]
-            del self._records[uri]
+            del self._records[key]
             self._cache.pop(uri, None)
             erased += 1
         self._subject_bytes.pop(subject, None)

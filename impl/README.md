@@ -17,6 +17,7 @@ impl/
   artifacts/     产物存储引擎(architecture.md L3 的引擎层;授权/引用归 OSAP)
     _host.py       OSAP 宿主导入引导(同上)
     store.py       `ArtifactStore`:`obj://sha256:<digest>` 内容寻址(与 OSAP ContextFabric 句柄直接互通)、去重(blob 跨主体共享、记录按主体分区)、版本链、subject 配额(执行前 `RATE_LIMIT`)、LRU 缓存、forget(tombstone)/erase(可携带硬担保,共享 blob 撑到最后一个引用者)、export;后端 seam 可注入(存储多元)
+    rights.py      `ArtifactRights`:用户数据权利门——forget/erase/export 只接受 PCS 同意回执(主体/动作/资源/服务 + 过期/次数),能力 token 没有入口;审计 `capability.exercised`
   memory/        L2 记忆基底 + L3 能力画像(ADR-0003 四层模型的 L2/L3,见下)
     _host.py       OSAP 宿主导入引导(与 scheduler/_host.py 同规;impl/ 不是包)
     store.py       `MemoryStore`:remember(同意门 fail closed)/recall(主体分区、过滤先于排序、查询向量用完即弃)/forget(tombstone + 派生向量删除)/export(可携带担保)
@@ -31,7 +32,7 @@ impl/
     conditions.py  受限条件子集:九算符合取、≤8 条款/2 KiB、无函数无递归无算术;缺失字段=不匹配,永不 raise
     templates.py   模板只替换标量(`{{field.path}}`);未解析占位符=触发失败(终态),不静默空串
     registry.py    `TriggerRegistry`:创建=同意 fail closed + 预授权 token 绑定;firing 至多一次(trigger+event 幂等键)、每次进 OSAP 审计链(`trigger.fired`/`exhausted`);重试封顶 3 + `exhausted` 终态、连续失败 5 熔断自停、**级联深度 1**(firing 的产物事件禁止再入判定);撤销级联到 token;按主体分区
-  tests/          148 条单元测试(含 M3 组合验证 + 经 Bus 切片:test_bus_composition.py)
+  tests/          160 条单元测试(含 M3 组合验证 + 经 Bus 切片:test_bus_composition.py)
 ```
 
 ## 运行

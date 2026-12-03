@@ -102,6 +102,30 @@ class PartitionTests(unittest.TestCase):
         with self.assertRaises(OsapError):
             s.get(OTHER, object_uri(__import__("hashlib").sha256(b"shared").hexdigest()))
 
+    def test_identical_content_keeps_one_record_per_holder(self):
+        # Regression: a shared blob must not let the second put erase the
+        # first holder's partition record (the record is keyed by subject).
+        s = store()
+        first = s.put(SUBJECT, "mine", b"shared")
+        second = s.put(OTHER, "theirs", b"shared")
+        self.assertEqual(first["uri"], second["uri"])
+        self.assertEqual(s.get(SUBJECT, first["uri"]), b"shared")
+        self.assertEqual(s.get(OTHER, second["uri"]), b"shared")
+        self.assertEqual(s.erase(SUBJECT), 1)
+        self.assertEqual(s.export(SUBJECT), {"records": [], "blobs": {}})
+        self.assertEqual(s.get(OTHER, second["uri"]), b"shared")  # last ref keeps the blob
+
+    def test_forgetting_one_name_keeps_another_name_of_the_same_content(self):
+        s = store()
+        s.put(SUBJECT, "a", b"same bytes")
+        s.put(SUBJECT, "b", b"same bytes")
+        self.assertEqual(s.forget(SUBJECT, "a"), 1)
+        self.assertEqual(s.versions(SUBJECT, "a"), [])
+        # b still references the content-addressed object, so it stays readable
+        self.assertEqual(len(s.versions(SUBJECT, "b")), 1)
+        uri = object_uri(__import__("hashlib").sha256(b"same bytes").hexdigest())
+        self.assertEqual(s.get(SUBJECT, uri), b"same bytes")
+
 
 class LifecycleTests(unittest.TestCase):
     def setUp(self):

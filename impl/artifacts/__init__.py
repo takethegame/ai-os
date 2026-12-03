@@ -10,6 +10,14 @@ addressed with the OSAP `obj://sha256:<digest>` format so handles can
 go straight into the ContextFabric's `refs` authorization.
 """
 
+from .rights import ArtifactRights, artifact_scope
 from .store import ArtifactStore, MemoryBackend, object_uri, parse_object_uri
 
-__all__ = ["ArtifactStore", "MemoryBackend", "object_uri", "parse_object_uri"]
+__all__ = [
+    "ArtifactRights",
+    "ArtifactStore",
+    "MemoryBackend",
+    "artifact_scope",
+    "object_uri",
+    "parse_object_uri",
+]

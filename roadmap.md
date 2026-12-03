@@ -30,6 +30,7 @@
 - **M3.6 记忆能力上 wire(✅ 2026-11-30)**:`cap://os/memory` 的 `remember`/`recall` 走同一 Bus 闸门(能力面契约见 [`docs/capability-surface.md`](docs/capability-surface.md));两例:读写全链、**过期 token 由服务侧拒绝**(闸门无状态、有效性归接收方,§5 执行点二分);
 - **M3.7 重启重签(✅ 2026-11-30,option B)**:[`docs/service-identity.md`](docs/service-identity.md) 裁定并实现——预授权 = 回执 + 封顶形态;`reissue_for_restart`(CA 侧)为新实例克隆/重签(不延长 `exp`、保留父链,撤销级联不击中替代者),`TriggerRegistry.rebind/retire` 原子换绑/终态化 + `capability.exercised` 审计;5 条测试(含回执失效、幂等、窗口不延长);
 - **M3.8 产物与画像上 wire(✅ 2026-11-30)**:`cap://os/artifacts` 的 `put`/`get`(内容寻址往返;配额拒绝在服务侧,Bus 照常路由)与 `cap://os/memory` 的 `profile`/`observe`(只能自报——跨 Agent 投毒经 wire 被拒;画像读主体分区);4 条测试;
+- **M3.9 产物用户权利(✅ 2026-11-30)**:`forget`/`erase`/`export` 是主体权利,经 ConsentFlow 的 PCS 回执门(`impl/artifacts/rights.py` 的 `ArtifactRights`),不是 Agent 能力;回执绑定主体/动作/资源/服务,并校验过期与次数;审计 `capability.exercised`;顺带修共享 blob 下分区记录被覆盖的 bug(记录按 `(subject, uri)` 键);12 条新测试;
 - **M4 生态层(✅ 2026-11-30)**:[`docs/shell-spec.md`](docs/shell-spec.md)(四条呈现承诺 → V1–V5 可机检契约,第三方 Shell 同等有效)+ [`docs/distribution.md`](docs/distribution.md)(渠道多元、迁移自由、渠道不得有协议外特权);均由参考实现反哺,OSAP 零 wire 变更。
 
 ## 刻意延后
